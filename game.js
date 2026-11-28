@@ -15,7 +15,7 @@ const CARDS = {
  substitute:{owner:6,name:'替身',icon:'替',cost:2,range:230,r:175,wind:.3,type:'lure',hp:55,life:4,desc:'55生命替身 · 吸引近敌4秒 · 不回血',coop:'为同伴高费技能争取施法窗口；全队只保留一个诱饵'} ,
  venom:{owner:3,name:'孢针',icon:'芽',cost:1,range:290,r:45,wind:.2,type:'blast',single:true,damage:10,poison:1,desc:'单体10伤害 · 孢毒1层；最多3层，6秒，每层每秒2伤害',coop:'同伴直接伤害技能消耗1层孢毒，追加12伤害；普攻不消耗'},
  vine:{owner:3,name:'缠根',icon:'藤',cost:2,range:260,r:65,wind:.3,type:'blast',damage:26,pull:40,control:3,desc:'范围26伤害 · 聚拢40 · 牵制减速35%，3秒',coop:'聚拢和减速，帮助同伴命中高费技能'},
- blossom:{owner:3,name:'共生芽',icon:'✿',cost:3,range:250,r:70,wind:.25,type:'heal',amount:12,allyShield:20,desc:'区域治疗12 · 护盾20，可累加',coop:'为同伴续航并授盾，可接位移破绽或岩獾碎甲击'},
+ blossom:{owner:3,name:'共生芽',icon:'✿',cost:3,range:250,r:70,wind:.25,type:'heal',amount:12,allyShield:20,desc:'区域治疗12 · 护盾20，可累加',coop:'为同伴续航并授盾，可接位移破绽或隆隆岩碎甲击'},
  harvest:{owner:3,name:'毒果收割',icon:'果',cost:3,range:280,r:45,wind:.5,type:'blast',single:true,damage:45,harvest:true,desc:'单体45伤害 · 消耗全部孢毒，每层额外10伤害',coop:'自己兑现毒层，或把毒层留给同伴低费技能接力'},
  grit:{owner:4,name:'砾甲',icon:'岩',cost:1,range:220,r:55,wind:.15,type:'shield',amount:16,desc:'区域友军护盾16，可累加',coop:'同伴带盾位移可制造破绽；也可先给自己蓄盾'},
  rockrush:{owner:4,name:'滚岩突袭',icon:'滚',cost:2,range:200,r:55,wind:.25,type:'dash',damage:24,shield:12,desc:'自身突进 · 落点24伤害 · 自身护盾12',coop:'携同伴援盾突进至少45，可制造破绽让同伴追击'},
@@ -30,17 +30,17 @@ const CARDS = {
  shell:   {owner:0,name:'潮汐护甲',icon:'◈',cost:2,range:240,r:95,wind:.1,type:'shield',amount:45,coop:'授予同伴援盾；同伴突进可消耗至多 20 盾制造破绽',desc:'区域友军获得 45 护盾 · 6 秒'},
  spring:  {owner:0,name:'生命图腾',icon:'✣',cost:4,range:260,r:95,wind:.4,type:'healfield',amount:4,life:6,desc:'范围每秒治疗 4 · 6 秒 · 全队同时仅1个图腾'},
  rush:    {owner:0,name:'踏浪',icon:'↗',cost:2,range:235,r:65,wind:.15,type:'dash',damage:25,shield:25,desc:'自身跃迁 · 落点伤害 25 / 护盾 25'},
- lure:    {owner:0,name:'诱饵木偶',icon:'◎',cost:1,range:265,r:175,wind:.3,type:'lure',hp:45,life:5,desc:'45 生命诱饵 · 吸引近敌 5 秒'},
+ lure:    {owner:0,name:'影子替身',icon:'◎',cost:1,range:265,r:175,wind:.3,type:'lure',hp:45,life:5,desc:'45 生命诱饵 · 吸引近敌 5 秒'},
  fire:{owner:1,name:'高速星星',icon:'星',cost:2,range:320,r:55,wind:.3,type:'blast',single:true,damage:50,desc:'单体50伤害 · 无灼烧',coop:'接同伴孢毒或援盾突袭制造的破绽'},
  meteor:{owner:1,name:'破坏光线',icon:'光',cost:5,range:360,r:100,wind:.9,type:'blast',damage:56,centerDamage:160,centerRadius:35,desc:'中心最近单体160 · 其余溅射56 · 前摇0.9秒',coop:'同伴牵制、聚拢或打断后，再投入5费；落点判定不追踪'},
- ember:{owner:1,name:'帮助',icon:'援',cost:3,range:300,r:70,wind:.25,type:'shield',amount:55,desc:'区域友军护盾55，可累加',coop:'给同伴援盾，接特殊位移制造破绽，或供岩獾碎甲击消耗'},
+ ember:{owner:1,name:'帮助',icon:'援',cost:3,range:300,r:70,wind:.25,type:'shield',amount:55,desc:'区域友军护盾55，可累加',coop:'给同伴援盾，接特殊位移制造破绽，或供隆隆岩碎甲击消耗'},
  retreat:{owner:1,name:'电光一闪',icon:'闪',cost:2,range:235,r:30,wind:.1,type:'dash',damage:25,desc:'自身突进 · 落点25伤害 · 不回血',coop:'带同伴援盾突进至少45距离，制造破绽后交给同伴追击'},
  snare:{owner:1,name:'咬住',icon:'牙',cost:2,range:160,r:35,wind:.3,type:'blast',single:true,damage:26,stun:.9,desc:'单体26伤害 · 打断0.9秒',coop:'短射程打断敌人大招，为同伴创造施法窗口'},
  bolt:    {owner:2,name:'落雷',icon:'ϟ',cost:3,range:330,r:80,wind:.4,type:'blast',damage:40,stun:1,desc:'范围伤害 40 · 眩晕 1 秒'},
  gale:    {owner:2,name:'逐风',icon:'彡',cost:2,range:280,r:90,wind:.3,type:'blast',damage:24,push:75,spread:100,detonate:12,coop:'击退逼近的敌人保护后排，或用直接命中消费同伴孢毒与破绽',desc:'范围伤害 24 · 击退 75'},
  flight:  {owner:2,name:'掠空',icon:'↟',cost:2,range:300,r:75,wind:.15,type:'dash',shield:25,desc:'自身跃迁 · 获得 25 护盾'},
  mend:    {owner:2,name:'羽息',icon:'✧',cost:2,range:260,r:85,wind:.1,type:'heal',amount:18,desc:'区域友军立刻回复 18 生命'},
- pack:    {owner:2,name:'风狼',icon:'双',cost:4,range:250,r:38,wind:.5,type:'pack',desc:'召唤两只风狼 · 10 秒 / 最多 4 只'}
+ pack:    {owner:2,name:'风速狗',icon:'双',cost:4,range:250,r:38,wind:.5,type:'pack',desc:'召唤两只风速狗 · 10 秒 / 最多 4 只'}
 };
 
 Object.assign(CARDS.bulwark,{doubleShield:true,desc:'区域友军已有护盾翻倍，再增加65护盾'});
@@ -60,9 +60,9 @@ Object.assign(CARDS,{
 const HEROES = [
  {kind:'turtle',name:'杰尼龟',hp:270,atk:11,range:40,speed:43,icon:'◈',desc:'承伤 / 保护',skills:['tide','shell','spring','rush','lure']},
  {kind:'fox',name:'伊布',hp:135,atk:18,range:165,speed:49,icon:'星',desc:'普通系 / 接力追击',skills:['fire','meteor','ember','retreat','snare']},
- {kind:'bird',name:'雷隼',hp:120,atk:14,range:175,speed:58,icon:'羽',desc:'控制 / 机动支援',skills:['bolt','gale','flight','mend','pack']},
+ {kind:'bird',name:'闪电鸟',hp:120,atk:14,range:175,speed:58,icon:'羽',desc:'控制 / 机动支援',skills:['bolt','gale','flight','mend','pack']},
  {kind:'sprout',name:'妙蛙种子',hp:150,atk:10,range:155,speed:46,icon:'芽',desc:'孢毒 / 牵制 / 共生',skills:['venom','vine','blossom','harvest']},
- {kind:'badger',name:'岩獾',hp:245,atk:12,range:42,speed:40,icon:'岩',desc:'援盾 / 护甲转伤',skills:['grit','rockrush','shieldstrike','bulwark']},
+ {kind:'badger',name:'隆隆岩',hp:245,atk:12,range:42,speed:40,icon:'岩',desc:'援盾 / 护甲转伤',skills:['grit','rockrush','shieldstrike','bulwark']},
  {kind:'pikachu',name:'皮卡丘',hp:125,atk:12,range:155,speed:58,icon:'电',desc:'电系 / 控制接力',skills:['needle','thunderwave','electroball','voltswitch','bolt']},
  {kind:'gengar',name:'耿鬼',hp:145,atk:14,range:150,speed:48,icon:'影',desc:'幽灵 / 条件爆发',skills:['shadowpin','shadowball','hex','substitute']}
 ];
@@ -80,12 +80,12 @@ const TACTICS = {
  tempo:{party:[1,3],name:'轻重配招',roles:['承伤 / 保护','普通系 / 接力追击','控制 / 支援'],guide:'低费技能接力，高费技能兑现；正常随机抽牌。',loadouts:[['prepare','tide','shell','lure'],['spark','step','meteor','ember'],['step','gale','bolt','prepare']]},
  shared:{name:'公共撞击',roles:['撞击 / 授盾','撞击 / 追击','撞击 / 接力'],guide:'三只都带撞击：牌库有三张，任一张均可选择存活装备者。拖过头像再拖到目标。',loadouts:[['tackle','shell','tide','spring'],['tackle','fire','ember','retreat'],['tackle','bolt','gale','mend']]},
  wildfire:{name:'援盾接力',roles:['授盾 / 保护','普通系 / 突进','击退 / 保护'],guide:'同伴授盾，伊布突进制造破绽，再由同伴追击。',loadouts:[['tide','shell','spring','lure'],['fire','ember','snare','retreat'],['gale','flight','bolt','mend']]},
- escort:{name:'护送突袭',roles:['授盾 / 接应','接力追击','带盾突进 / 破甲'],guide:'杰尼龟给同伴援盾 → 雷隼掠空突进制造破绽 → 伊布直接伤害技追击。注意三者射程。',loadouts:[['shell','tide','spring','rush'],['fire','meteor','snare','retreat'],['flight','bolt','gale','mend']]}
+ escort:{name:'护送突袭',roles:['授盾 / 接应','接力追击','带盾突进 / 破甲'],guide:'杰尼龟给同伴援盾 → 闪电鸟掠空突进制造破绽 → 伊布直接伤害技追击。注意三者射程。',loadouts:[['shell','tide','spring','rush'],['fire','meteor','snare','retreat'],['flight','bolt','gale','mend']]}
 };
 Object.values(TACTICS).forEach(t=>{t.loadouts.push(['venom','vine','blossom','step'],['grit','rockrush','shieldstrike','step']);t.roles.push('孢毒 / 共生','援盾 / 碎甲');});
 TACTICS.shared.loadouts[3]=['tackle','venom','blossom','vine'];TACTICS.shared.loadouts[4]=['tackle','grit','shieldstrike','bulwark'];TACTICS.shared.guide='上场精灵都装备撞击，任意撞击牌可选存活装备者；同伴授盾后突进，再由另一只追击。';
-TACTICS.toxin={name:'孢毒接力',roles:[],party:[2,3],guide:'妙蛙种子孢针 → 雷隼雷针消费毒层；共生芽 → 短跃制造破绽 → 同伴追击。',loadouts:[['waterneedle','tide','shell','step'],['spark','fire','meteor','step'],['needle','gale','bolt','step'],['venom','vine','blossom','step'],['grit','rockrush','shieldstrike','step']]};
-TACTICS.armor={name:'援盾碎甲',roles:[],party:[0,4],guide:'杰尼龟护甲 → 岩獾碎甲击；或带盾滚岩突袭 → 杰尼龟水针追击。',loadouts:[['waterneedle','shell','tide','step'],['spark','fire','meteor','step'],['needle','gale','bolt','step'],['venom','vine','blossom','step'],['grit','rockrush','shieldstrike','step']]};
+TACTICS.toxin={name:'孢毒接力',roles:[],party:[2,3],guide:'妙蛙种子孢针 → 闪电鸟雷针消费毒层；共生芽 → 短跃制造破绽 → 同伴追击。',loadouts:[['waterneedle','tide','shell','step'],['spark','fire','meteor','step'],['needle','gale','bolt','step'],['venom','vine','blossom','step'],['grit','rockrush','shieldstrike','step']]};
+TACTICS.armor={name:'援盾碎甲',roles:[],party:[0,4],guide:'杰尼龟护甲 → 隆隆岩碎甲击；或带盾滚岩突袭 → 杰尼龟水针追击。',loadouts:[['waterneedle','shell','tide','step'],['spark','fire','meteor','step'],['needle','gale','bolt','step'],['venom','vine','blossom','step'],['grit','rockrush','shieldstrike','step']]};
 const retiredSkills=['prepare','plan','step','sidestep'];
 function upgradeLoadout(ids,hero){const legal=ids.filter(id=>canLearn(hero,id));const result=[];for(const id of ids){if(canLearn(hero,id)){result.push(id);continue;}const replacement=HEROES[hero].skills.find(c=>!legal.includes(c)&&!result.includes(c));if(replacement)result.push(replacement);}return result;}
 Object.values(TACTICS).forEach(t=>t.loadouts=t.loadouts.map(upgradeLoadout));
@@ -102,8 +102,9 @@ TACTICS.tactical.loadouts[0]=['waterneedle','shell','tide','rush'];TACTICS.tacti
 Object.values(TACTICS).forEach(t=>t.loadouts=t.loadouts.map(upgradeLoadout));
 TACTICS.tactical.guide='输出、防御和闪避共享灵能。闪避只耗1灵能，不占配招或手牌；损血带到下关。';
 const RELICS = [
+ {id:'counterflow',name:'反击蓄能器',desc:'任一主力用盾完整挡下敌人大招后返还2灵能（一次招式只返一次，上限8）；代价：自然回能降低20%，与泉眼相乘'},
  {id:'power',name:'雷火铭文',desc:'所有技能伤害 +20%（残响仅结算一次）'},
- {id:'flow',name:'灵能泉眼',desc:'灵能恢复提高25%：每秒0.5提高至0.625'},
+ {id:'flow',name:'灵能泉眼',desc:'自然回能提高25%，与反击蓄能器等其他回能修正相乘'},
  {id:'vital',name:'生命枝芽',desc:'上场主力最大生命 +35'}
 ];
 const MISSIONS = [
@@ -112,15 +113,15 @@ const MISSIONS = [
  {id:'break',name:'摧毁裂隙',goal:'推进并摧毁右下方封印',limit:150,x:825,y:345}
 ];
 const ENEMIES = {
- raider:{name:'刺牙',kind:'raider',hp:100,atk:8,range:33,speed:45,capturable:true},
- brute:{name:'裂角',kind:'brute',hp:195,atk:10,range:42,speed:34,capturable:true},
- archer:{name:'咒焰',kind:'archer',hp:95,atk:8,range:150,speed:37,capturable:true},
- rage:{name:'蓄怒兽',kind:'brute',trait:'rage',hp:170,atk:8,range:42,speed:34,capturable:true},
- crystal:{name:'晶甲兽',kind:'brute',trait:'crystal',hp:155,atk:8,range:42,speed:30,capturable:true},
- regen:{name:'回生苔兽',kind:'raider',trait:'regen',hp:140,atk:8,range:33,speed:38,capturable:true},
- guard:{name:'护卫岩兽',kind:'brute',trait:'guard',hp:180,atk:8,range:42,speed:32,capturable:true},
- priest:{name:'共鸣祭司',kind:'archer',trait:'priest',hp:105,atk:6,range:150,speed:35,capturable:true},
- ambush:{name:'伏击影兽',kind:'raider',trait:'ambush',hp:115,atk:7,range:33,speed:48,capturable:true},
+ raider:{name:'索罗亚克',kind:'raider',hp:100,atk:8,range:33,speed:45,capturable:true},
+ brute:{name:'风速狗',kind:'brute',hp:195,atk:10,range:42,speed:34,capturable:true},
+ archer:{name:'耿鬼',kind:'archer',hp:95,atk:8,range:150,speed:37,capturable:true},
+ rage:{name:'风速狗',kind:'brute',trait:'rage',hp:170,atk:8,range:42,speed:34,capturable:true},
+ crystal:{name:'风速狗',kind:'brute',trait:'crystal',hp:155,atk:8,range:42,speed:30,capturable:true},
+ regen:{name:'索罗亚克',kind:'raider',trait:'regen',hp:140,atk:8,range:33,speed:38,capturable:true},
+ guard:{name:'风速狗',kind:'brute',trait:'guard',hp:180,atk:8,range:42,speed:32,capturable:true},
+ priest:{name:'耿鬼',kind:'archer',trait:'priest',hp:105,atk:6,range:150,speed:35,capturable:true},
+ ambush:{name:'索罗亚克',kind:'raider',trait:'ambush',hp:115,atk:7,range:33,speed:48,capturable:true},
  boss:{name:'喷火龙',kind:'boss',hp:650,atk:12,range:50,speed:30,capturable:false}
 };
 
@@ -156,7 +157,7 @@ const MECHANICS={
  displacement:{name:'位移／推拉',text:'自身位移受技能射程及合法落点限制。击退将敌人推离施法来源，聚拢将敌人拉向落点；地形会限制实际距离。位移本身不提供无敌。'},
  heal:{name:'治疗',text:'恢复生命但不超过当前生命上限。即时治疗见技能数值；持续治疗按每秒结算，不清除战后伤势。'},
  lure:{name:'诱饵',text:'引导附近敌人的后续选敌，已有蓄力落点不会因此改变。持续时间或生命耗尽后消失；全队同时只保留一个。'},
- summon:{name:'召唤',text:'生成两只自动战斗的风狼，存在10秒，全队最多4只。它们不计入上场主力，也不延迟全主力倒下的失败判定。'}
+ summon:{name:'召唤',text:'生成两只自动战斗的风速狗，存在10秒，全队最多4只。它们不计入上场主力，也不延迟全主力倒下的失败判定。'}
 };
 Object.entries(CARDS).forEach(([id,c])=>{
  const keys=[],notes=[];c.controlKind=c.control?(c.requires==='lightning'?'paralysis':'control'):null;
@@ -184,8 +185,8 @@ CARDS.hex.desc='单体60伤害 · 异常增伤+42（要求同伴施加的异常�
 
 function validBuild(b){return !!b&&b.version===1&&Array.isArray(b.activeHeroes)&&[2,3].includes(b.activeHeroes.length)&&new Set(b.activeHeroes).size===b.activeHeroes.length&&b.activeHeroes.every(i=>Number.isInteger(i)&&!!HEROES[i])&&Array.isArray(b.loadouts)&&[3,5,HEROES.length].includes(b.loadouts.length)&&b.loadouts.every((ids,i)=>Array.isArray(ids)&&ids.length===4&&new Set(ids).size===4&&ids.every(id=>canLearn(i,id)||retiredSkills.includes(id)));}
 class Game {
- constructor({seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
-  this.seed=seed; this.randomState=seed; this.phase='setup'; this.paused=false; this.wave=0;
+ constructor({arena = 'bridges',seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
+  this.arena=arena;this.seed=seed; this.randomState=seed; this.phase='setup'; this.paused=false;this.pauseSource=null;this.pauseRemaining=12; this.wave=0;
   this.time=0; this.waveTime=0; this.maxEnergy=8;this.energy=6; this.regen=.5; this.power=1; this.serial=0;
   this.core={id:'core',x:65,y:250,hp:260,max:260,side:0,kind:'core'};
   this.units=[]; this.mains=[]; this.fields=[]; this.effects=[]; this.pending=[];this.orders=[];
@@ -208,7 +209,7 @@ class Game {
  random(){let t=this.randomState+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;}
  shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
  unit(spec,x,y,side=0){return {...spec,id:'u'+(++this.serial),x,y,side,max:spec.hp,lane:y<250?0:1,attack:.5,stun:0,flash:0,shield:0,shieldTime:0,busy:null,hold:0,dodgeCooldown:0};}
- valid(x,y,zone='any'){return Number.isFinite(x)&&Number.isFinite(y)&&x>=105&&x<=905&&y>=55&&y<=445&&(zone!=='home'||x<=405)&&!(x>430&&x<570&&Math.min(...LANES.map(l=>Math.abs(y-l)))>38);}
+ valid(x,y,zone='any'){return Number.isFinite(x)&&Number.isFinite(y)&&x>=105&&x<=905&&y>=55&&y<=445&&(zone!=='home'||x<=405)&&(this.arena==='clearing'||!(x>430&&x<570&&Math.min(...LANES.map(l=>Math.abs(y-l)))>38));}
  fail(message){this.message=message;return false;}
  place(i,x,y){
   if(this.phase!=='setup'||!HEROES[i]||!this.activeHeroes.includes(i)||!this.valid(x,y,'home'))return this.fail('请放在左侧部署区。');
@@ -244,7 +245,8 @@ class Game {
   const removed=slots.map(i=>this.hand[i]);
   for(const i of slots)this.hand[i]=this.deck.shift();
   this.deck.push(...removed);this.shuffle(this.deck);this.mulliganUsed=true;
-  this.phase='battle';this.paused=false;
+  this.phase='battle';this.paused=false;this.pauseSource=null;this.pauseRemaining=12;
+  this.battleLedger={heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
   const waves=WAVE_PLANS[this.wave];
   this.schedule=waves.map(([t,k,l,x,y])=>({t,k,l,x,y}));
   if(this.wave===2){this.seal=this.unit({kind:'seal',name:'裂隙封印',hp:this.activeHeroes.length===2?400:530,atk:0,range:0,speed:0},this.mission.x,this.mission.y,1);this.units.push(this.seal);}
@@ -328,11 +330,11 @@ class Game {
   let reason='';
   if(this.phase!=='battle')reason='战斗开始后可施放。';
   else if(this.orderForSlot(slot))reason='该手牌已预留，点击取消移动施法。';
-  else if(!this.valid(x,y))reason='落点需要是陆地或石桥。';
+  else if(!this.valid(x,y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点需要是陆地或石桥。';
   else if(!caster)reason='没有存活的主力可以施法。';
   else if(caster.busy)reason=caster.name+'正在施法。';
   else if(caster.stun>0)reason=caster.name+'被控制，暂时不能施法。';
-  else if(c.type==='pack'&&this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>2)reason='风狼最多同时存在 4 只。';
+  else if(c.type==='pack'&&this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>2)reason='风速狗最多同时存在 4 只。';
   else if((c.poisonGrow||c.poisonBurst)&&!this.skillTargets(c,point).some(t=>this.active(t.poison)&&t.poison.stacks>=(c.poisonGrow?2:1)))reason='目标中毒层数不足。';
   else if(this.availableEnergy<c.cost)reason='灵能不足：需要 '+c.cost+' 点。';
   const outOfRange=!reason&&distance(caster,point)>range;
@@ -347,7 +349,7 @@ class Game {
   if(!p.valid)return this.fail(p.reason);
   const id=this.hand[slot],c=CARDS[id],caster=p.caster;
   if(c.quickDodge)return this.dodge(caster.id,x,y,slot);
-  this.energy-=c.cost;this.hand[slot]=null;this.stats.played++;
+  this.energy-=c.cost;if(this.battleLedger)this.battleLedger.spent[['shield','heal','healfield','lure'].includes(c.type)?'defense':'offense']+=c.cost;this.hand[slot]=null;this.stats.played++;
   const action={id:'s'+(++this.serial),card:id,casterId:caster.id,echo:p.echo,potency:p.echo?.45:1,x,y,r:c.r,stage:'windup',wait:c.wind,total:c.wind};
   caster.busy=action.id;this.pending.push(action);this.refill();
   // The played card enters discard only after resolving or being interrupted.
@@ -367,14 +369,14 @@ class Game {
  capture(id){
   if(this.paused)return this.fail('已暂停，继续战斗后再捕获。');
   const p=this.capturePreview(id);if(!p.valid)return this.fail(p.reason);
-  this.energy-=p.cost;this.captureCooldown=1.2;this.stats.captureAttempts++;
+  this.energy-=p.cost;if(this.battleLedger)this.battleLedger.spent.capture+=p.cost;this.captureCooldown=1.2;this.stats.captureAttempts++;
   const success=this.random()<p.probability;
   if(success){p.target.captured=true;p.target.hp=0;this.captured.push({name:p.target.name,kind:p.target.kind});this.stats.captures++;}
   this.effects.push({kind:'capture',x:p.target.x,y:p.target.y,r:45,text:success?'收服成功':'挣脱了',life:1.2,max:1.2});
   this.message=p.target.name+(success?'已收服，已收入本次旅程的收服记录。':'挣脱了！消耗 3 灵能，队伍仍正常交战。');
   return {success,probability:p.probability};
  }
- heal(u,n){if(u.hp<=0)return;const amount=Math.min(u.max-u.hp,n);u.hp+=amount;this.stats.healed+=amount;}
+ heal(u,n){if(u.hp<=0)return;const amount=Math.min(u.max-u.hp,n);u.hp+=amount;this.stats.healed+=amount;const row=this.battleLedger?.heroes.find(r=>r.hero===u.hero);if(row)row.healed+=amount;}
  active(mark){return mark&&mark.until>this.time;}
  wardInfo(u){return u.shield>0&&u.ward?.amount>0&&u.ward.sourceId!==u.id?u.ward:null;}
  grantShield(u,amount,sourceId){
@@ -415,7 +417,7 @@ class Game {
    this.cooperate('接力追击',u,[mark.helperId,mark.sourceId,p.casterId],mark.token+':follow:'+u.id);
    base+=extra;
   }
-  this.hit(u,base,{...source,direct:true,hitToken:p.id});
+  this.hit(u,base,{...source,direct:true,feedbackType:'skill',hitToken:p.id});
  }
  coopPreview(c,caster,point,potency){
   const targets=this.skillTargets(c,point),links=[];
@@ -486,7 +488,11 @@ class Game {
   }
   const absorbed=Math.min(u.shield||0,n);if(u.ward)u.ward.amount=Math.max(0,u.ward.amount-absorbed);u.shield=Math.max(0,(u.shield||0)-absorbed);n-=absorbed;
   const done=Math.min(u.hp,n);u.hp=Math.max(0,u.hp-n);u.flash=.13;
-  if(u.side===1&&source?.side===0)this.stats.damage+=done;
+  if(u.side===1&&source?.side===0){this.stats.damage+=done;if(this.battleLedger){const kind=['skill','poison'].includes(source.feedbackType)?source.feedbackType:source.hitToken?.startsWith('a')?'basic':'other';this.battleLedger.damage[kind]+=done;}}
+  const row=!u.side&&u.hero!==undefined?this.battleLedger?.heroes.find(r=>r.hero===u.hero):null;
+  if(row){row.damage+=done;row.absorbed+=absorbed;if(done>0){const event={time:this.waveTime,target:u.name,source:source?.name||'持续效果',move:source?.moveName||'普通攻击',damage:done,dead:u.hp<=0};this.battleLedger.hits.push(event);if(event.dead)this.battleLedger.deaths.push(event);if(this.battleLedger.hits.length>12)this.battleLedger.hits.shift();}}
+
+  if(done>=1||absorbed>=1)this.effects.push({kind:'damage',targetId:u.id,x:u.x,y:u.y,hpDamage:done,shieldDamage:absorbed,feedbackType:source?.feedbackType||'basic',side:u.side,life:.9,max:.9});
   if(n>=1)this.effects.push({kind:'text',x:u.x,y:u.y,text:'−'+Math.ceil(n),life:.6,max:.6});
   if(source)this.effects.push({kind:'line',x:source.x,y:source.y,tx:u.x,ty:u.y,side:source.side,life:.16,max:.16});
   if(this.core.hp<=0)this.finish(false,'灵核被摧毁。');
@@ -512,7 +518,7 @@ class Game {
    const burn=this.active(u.burn)&&u.burn.sourceId!==p.casterId?{...u.burn}:null;
    let armorExtra=0;const caster=this.mains.find(h=>h.id===p.casterId);if(c.shieldStrike&&caster?.hp>0){const ward=this.wardInfo(caster),spent=caster.shield;caster.shield=0;if(caster.ward)caster.ward.amount=0;armorExtra=spent*1.5*s*this.power;if(ward&&spent)this.cooperate('援盾碎甲',u,[ward.sourceId,p.casterId],p.id+':armor:'+u.id);}
    if(c.shieldBash&&caster)armorExtra=caster.shield*.5*s*this.power;
-   if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=Math.floor(u.poison.stacks*.5*s);else this.hit(u,u.poison.stacks*s*this.power,source);}continue;}
+   if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=Math.floor(u.poison.stacks*.5*s);else this.hit(u,u.poison.stacks*s*this.power,{...source,feedbackType:'skill'});}continue;}
    const extra=c.detonate&&burn?c.detonate*s*this.power:0;
    if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,p,source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
@@ -543,7 +549,7 @@ class Game {
   if(c.type==='pack')for(const dy of [-15,15]){
    if(this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>=4)break;
    const y=this.valid(p.x,p.y+dy)?p.y+dy:p.y;
-   this.units.push(this.unit({kind:'wolf',name:'风狼',hp:75*s,atk:13*s,range:30,speed:66,life:10},p.x,y));
+   this.units.push(this.unit({kind:'wolf',name:'风速狗',hp:75*s,atk:13*s,range:30,speed:66,life:10},p.x,y));
   }
   if(c.type==='dash'){
    const u=this.mains.find(u=>u.id===p.casterId);
@@ -568,7 +574,7 @@ class Game {
  enemyIntent(u){
   if(!u?.side||u.hp<=0)return null;const spec=this.enemySpec(u);if(!spec)return null;
   if(u.special)return {...u.special,actor:u,targetName:u.special.targetName||'范围目标',readyIn:0,locked:true,inRange:true,damage:u.special.damage*(this.activeHeroes.length===2?.85:1)};
-  const enemies=this.units.filter(t=>t.hp>0&&!t.side&&t.kind!=='seal');let target=enemies.find(t=>t.kind==='lure'&&distance(u,t)<175)||enemies.filter(t=>t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b))[0];
+  const enemies=this.units.filter(t=>t.hp>0&&!t.side&&t.kind!=='seal');let target=enemies.find(t=>t.kind==='lure'&&distance(u,t)<175)||enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b))[0];
   if(u.trait==='ambush')target=this.mains.filter(t=>t.hp>0&&distance(u,t)<=260).sort((a,b)=>b.range-a.range)[0]||target;
   if(!target)return {...spec,actor:u,targetName:'寻找目标',readyIn:Math.max(0,u.specialCooldown??2),inRange:false,damage:0};
   const busy=this.units.find(e=>e.hp>0&&e.special),readyIn=Math.max(u.specialCooldown??2,u.stun||0,u.recovery||0,(this.nextThreatAt||0)-this.time,busy?busy.special.wait+ENEMY_CADENCE.tellGap:0,0);
@@ -609,7 +615,8 @@ class Game {
   u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
   if(p.kind==='chant'){for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
   let blocked=false;
-  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=p.damage*(this.activeHeroes.length===2?.85:1);if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,u);}
+  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=p.damage*(this.activeHeroes.length===2?.85:1);if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
   if(p.kind==='charge'||p.kind==='ambush'){u.x=p.x;u.y=p.y;u.lane=u.y<250?0:1;}
   u.recovery=blocked?4:2;u.attack=u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic;
@@ -621,7 +628,7 @@ class Game {
    const lure=enemies.find(t=>t.kind==='lure'&&distance(u,t)<175);
    if(lure){if(track&&!u.lured){this.stats.lured++;u.lured=true;}return lure;}
   }
-  const candidates=enemies.filter(t=>t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b));
+  const candidates=enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b));
   if(candidates[0]&&distance(u,candidates[0])<(u.side?235:310))return candidates[0];
   if(u.side){if(this.wave===1)return {...this.mission,objective:true};return this.core;}
   if(this.wave===1)return {...this.mission,objective:true};
@@ -644,7 +651,7 @@ class Game {
  move(u,t,dt){
   if(!u.speed)return;let tx=t.x,ty=t.y;
   const crossing=(u.x<=430&&tx>430)||(u.x>=570&&tx<570)||(u.x>430&&u.x<570);
-  if(crossing){
+  if(crossing&&this.arena!=='clearing'){
    const bridge=LANES[u.lane],right=tx>u.x;
    if(u.x<=430){tx=Math.abs(u.y-bridge)>3?420:580;ty=bridge;}
    else if(u.x>=570){tx=Math.abs(u.y-bridge)>3?580:420;ty=bridge;}
@@ -658,6 +665,7 @@ class Game {
  journeyHP(i){return Math.max(1,this.journeyMax(i)-(this.damageCarry[i]||0));}
  finish(success,reason){
   if(this.phase!=='battle')return;
+  if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
   this.phase=success?(this.wave===2?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
  }
@@ -667,7 +675,7 @@ class Game {
  }
  choose(id){
   if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!RELICS.some(r=>r.id===id))return false;
-  this.relics.push(id);if(id==='power')this.power=1.2;if(id==='flow')this.regen=.625;return this.leaveCamp();
+  this.relics.push(id);if(id==='power')this.power=1.2;this.regen=(this.relics.includes('flow')?.625:.5)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
  }
  leaveCamp(){
   this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
@@ -692,17 +700,29 @@ class Game {
   const range=85*(echo?.7:1);if(!Number.isFinite(x)||!Number.isFinite(y))return {valid:false,reason:'无效落点。',caster:u,x:u.x,y:u.y};
   const d=distance(u,{x,y}),scale=d>range?range/d:1,point={x:u.x+(x-u.x)*scale,y:u.y+(y-u.y)*scale};let reason='';
   const ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+CARDS[o.card].cost,0);
-  if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<1)reason='闪避需要1点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason='落点必须是陆地或桥面。';
+  if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<1)reason='闪避需要1点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点必须是陆地或桥面。';
   return {...point,caster:u,casterId:u.id,valid:!reason,reason,range,slot,card:'sidestep',echo,coop:{text:'仅消耗1灵能；取消前摇不退费，无无敌或护盾',targets:[],links:[]}};
  }
  dodge(id,x,y,slot){
   const p=this.dodgePreview(id,x,y,slot);if(!p.valid)return this.fail(p.reason);const u=p.caster;
   for(const o of [...this.orders])if(o.casterId===id)this.cancelOrder(o.slot);
   const cancelled=this.pending.filter(a=>a.casterId===id&&a.stage==='windup');for(const a of cancelled)this.discard.push(a.card);this.pending=this.pending.filter(a=>!cancelled.includes(a));u.busy=null;
-  this.energy-=1;this.stats.dodges=(this.stats.dodges||0)+1;
+  this.energy-=1;if(this.battleLedger)this.battleLedger.spent.dodge+=1;this.stats.dodges=(this.stats.dodges||0)+1;
   this.displace(u,p.x,p.y);this.message=u.name+'闪避 · 消耗1灵能'+(cancelled.length?' · 取消施法，原费用不退':'');this.effects.push({kind:'dodge',x:u.x,y:u.y,r:24,life:.3,max:.3});return true;
  }
- pause(){if(this.phase==='battle')this.paused=!this.paused;}
+ requestPause(){
+  if(this.phase!=='battle')return false;
+  if(this.pauseRemaining<=0)return this.fail('本战思考时间已用完。');
+  this.paused=true;this.pauseSource='tactical';return true;
+ }
+ pause(){if(this.phase!=='battle')return false;if(this.paused){this.paused=false;this.pauseSource=null;return true;}return this.requestPause();}
+ suspend(){if(this.phase==='battle'){this.paused=true;this.pauseSource='safety';}}
+ tickPause(dt){
+  if(this.phase!=='battle'||!this.paused||this.pauseSource!=='tactical'||!Number.isFinite(dt)||dt<=0)return false;
+  this.pauseRemaining=Math.max(0,this.pauseRemaining-dt);
+  if(this.pauseRemaining>0)return false;
+  this.paused=false;this.pauseSource=null;this.message='思考时间用完，战斗继续。';return true;
+ }
  step(dt){
   if(this.phase!=='battle'||this.paused||!Number.isFinite(dt)||dt<=0)return;
   this.time+=dt;this.waveTime+=dt;this.energy=Math.min(this.maxEnergy,this.energy+this.regen*dt);
@@ -750,10 +770,10 @@ class Game {
    if(this.phase!=='battle')break;
    if(u.hp<=0)continue;
    if(this.active(u.burn)){
-    this.hit(u,u.burn.dps*Math.min(dt,u.burn.until-this.time),{x:u.x,y:u.y,side:0});
+    this.hit(u,u.burn.dps*Math.min(dt,u.burn.until-this.time),{x:u.x,y:u.y,side:0,feedbackType:'burn'});
     if(u.hp<=0||this.phase!=='battle')continue;
    }
-   if(this.active(u.poison)){while(u.poison&&u.poison.nextTick<=this.time+1e-9&&u.hp>0){const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0});poison.stacks=Math.max(0,poison.stacks-1);if(!poison.stacks)u.poison=null;}if(u.hp<=0||this.phase!=='battle')continue;}
+   if(this.active(u.poison)){while(u.poison&&u.poison.nextTick<=this.time+1e-9&&u.hp>0){const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0,feedbackType:'poison'});poison.stacks=Math.max(0,poison.stacks-1);if(!poison.stacks)u.poison=null;}if(u.hp<=0||this.phase!=='battle')continue;}
    u.flash=Math.max(0,u.flash-dt);const decay=Math.max(0,dt-Math.max(0,u.shieldTime));u.shieldTime=Math.max(0,u.shieldTime-dt);if(decay&&u.shield>0){const factor=Math.pow(.9,decay);u.shield*=factor;if(u.ward)u.ward.amount*=factor;if(u.shield<.1){u.shield=0;if(u.ward)u.ward.amount=0;}}
 
    u.hold=Math.max(0,u.hold-dt);u.dodgeCooldown=Math.max(0,(u.dodgeCooldown||0)-dt);

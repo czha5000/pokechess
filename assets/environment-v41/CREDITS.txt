@@ -1,0 +1,4 @@
+Poly Haven CC0 models with original 1K textures.
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/fern_02
+Downloaded 2026-11-28; original file hashes in manifest.json.

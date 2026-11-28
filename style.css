@@ -237,3 +237,4 @@ body:not([data-phase="setup"]) .card.replace{border-color:#ffad95;background:lin
 /* Keep embossed portrait content inside the mobile dock. */
 .party .hero-status .hero-copy{flex:1;min-width:0;overflow:hidden}.party .hero-status .hero-health{width:100%;box-sizing:border-box}.party .hero-status .hero-copy em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(orientation:landscape) and (max-height:550px){body:not([data-phase="setup"]) .card .skill-art{height:36px}}
+.pokemon-portrait{width:32px;height:32px;object-fit:contain;vertical-align:middle;pointer-events:none}
