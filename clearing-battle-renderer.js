@@ -169,7 +169,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   payout.style.opacity=tick?String(clamp(tick.life/.25,0,1)):'0';
   if(stacks){effect(u.id+'poison-ground','ring',u.x,u.y,29+3*bump,'#c68bff',.34+.2*bump,.026);if(tick&&!reduced.matches){const pulse=1-tick.life/tick.max;effect(u.id+'poison-tick','ring',u.x,u.y,29+pulse*13,'#d8a7ff',.48*(1-pulse),.029);}}
   // One compact tactical icon beside poison; long names and movement roles live in prebattle intel.
-  const status=u.stun>0?['✴','眩晕']:u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?['◇!','晶甲虚弱']:['◇'+(u.crystalHits||0)+'/4','晶甲：4秒内4次直接命中破甲']):u.trait==='rage'?['↑'+(u.rage||0),'蓄怒：大招伤害随层数提高']:u.regenerating?['✚','正在回生']:u.guardBank>0?['⛨','正在护卫同伴']:u.recovery>0?['↺','恢复窗口 '+u.recovery.toFixed(1)+'秒']:(u.exposedUntil||0)>game.time?['!','易伤']:game.active(u.controlTag)?['⌁',u.controlTag.kind==='paralysis'?'麻痹':'牵制']:null;
+  const status=u.stun>0?['✴','眩晕']:u.recovery>0?['↺','恢复窗口 '+u.recovery.toFixed(1)+'秒']:(u.exposedUntil||0)>game.time?['!','易伤']:game.active(u.controlTag)?['⌁',u.controlTag.kind==='paralysis'?'麻痹':'牵制']:u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?['◇!','晶甲虚弱']:['◇'+(u.crystalHits||0)+'/4','晶甲：4秒内4次直接命中破甲']):u.trait==='rage'?['↑'+(u.rage||0),'蓄怒：大招伤害随层数提高']:u.regenerating?['✚','正在回生']:u.guardBank>0?['⛨','正在护卫同伴']:null;
   const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!status;statusEl.textContent=status?.[0]||'';statusEl.title=status?.[1]||'';
   a.el.querySelector('small').textContent='';
   effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#f19882':'#9aefff',.85);
