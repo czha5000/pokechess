@@ -61,12 +61,12 @@ Object.assign(CARDS,{
 
 const HEROES = [
  {kind:'turtle',name:'杰尼龟',hp:270,atk:11,range:40,speed:43,icon:'◈',desc:'承伤 / 保护',skills:['tide','shell','spring','rush','lure']},
- {kind:'fox',name:'伊布',hp:135,atk:18,range:165,speed:49,icon:'星',desc:'普通系 / 接力追击',skills:['fire','meteor','ember','retreat','snare']},
- {kind:'bird',name:'闪电鸟',hp:120,atk:14,range:175,speed:58,icon:'羽',desc:'控制 / 机动支援',skills:['bolt','gale','flight','mend','pack']},
- {kind:'sprout',name:'妙蛙种子',hp:150,atk:10,range:155,speed:46,icon:'芽',desc:'孢毒 / 牵制 / 共生',skills:['venom','vine','blossom','harvest']},
+ {kind:'fox',name:'伊布',hp:135,atk:18,range:230,speed:49,icon:'星',desc:'普通系 / 接力追击',skills:['fire','meteor','ember','retreat','snare']},
+ {kind:'bird',name:'闪电鸟',hp:120,atk:14,range:245,speed:58,icon:'羽',desc:'控制 / 机动支援',skills:['bolt','gale','flight','mend','pack']},
+ {kind:'sprout',name:'妙蛙种子',hp:150,atk:10,range:225,speed:46,icon:'芽',desc:'孢毒 / 牵制 / 共生',skills:['venom','vine','blossom','harvest']},
  {kind:'badger',name:'隆隆岩',hp:245,atk:12,range:42,speed:40,icon:'岩',desc:'援盾 / 护甲转伤',skills:['grit','rockrush','shieldstrike','bulwark']},
- {kind:'pikachu',name:'皮卡丘',hp:125,atk:12,range:155,speed:58,icon:'电',desc:'电系 / 控制接力',skills:['needle','thunderwave','electroball','voltswitch','bolt']},
- {kind:'gengar',name:'耿鬼',hp:145,atk:14,range:150,speed:48,icon:'影',desc:'幽灵 / 条件爆发',skills:['shadowpin','shadowball','hex','substitute']}
+ {kind:'pikachu',name:'皮卡丘',hp:125,atk:12,range:225,speed:58,icon:'电',desc:'电系 / 控制接力',skills:['needle','thunderwave','electroball','voltswitch','bolt']},
+ {kind:'gengar',name:'耿鬼',hp:145,atk:14,range:235,speed:48,icon:'影',desc:'幽灵 / 条件爆发',skills:['shadowpin','shadowball','hex','substitute']}
 ];
 HEROES[0].skills.push('shieldbash');HEROES[4].skills.push('shieldbash');HEROES[3].skills.push('toxinjet','proliferate');HEROES[6].skills.push('toxinburst','harvest','poisonseed');
 HEROES.forEach(h=>h.skills.push('tackle'));
@@ -228,11 +228,11 @@ class Game {
   if(this.placed.some((p,j)=>p&&this.activeHeroes.includes(j)&&i!==j&&distance(p,{x,y})<48))return this.fail('纹兽之间需要留一点空间。');
   this.placed[i]={x,y};return true;
  }
- quick(){if(this.phase==='setup'){this.placed=HEROES.map(()=>null);const points=[{x:375,y:155},{x:265,y:155},{x:355,y:345}];this.activeHeroes.forEach((id,j)=>this.placed[id]={...points[j]});}} 
+ quick(){if(this.phase==='setup'){this.placed=HEROES.map(()=>null);const points=this.arena==='clearing'?[{x:360,y:130},{x:280,y:360},{x:370,y:250}]:[{x:375,y:155},{x:265,y:155},{x:355,y:345}];this.activeHeroes.forEach((id,j)=>this.placed[id]={...points[j]});}} 
  setTactic(id){
   const tactic=TACTICS[id];if(this.phase!=='setup'||!tactic)return false;
   if(tactic.party)this.setParty(tactic.party);this.tactic=id;this.loadouts=tactic.loadouts.map(a=>[...a]);
-  this.quick();if(this.activeHeroes.every(i=>i<3))this.placed.splice(0,3,{x:370,y:190},{x:265,y:155},{x:345,y:290});
+  this.quick();if(this.arena!=='clearing'&&this.activeHeroes.every(i=>i<3))this.placed.splice(0,3,{x:370,y:190},{x:265,y:155},{x:345,y:290});
   this.message=tactic.guide+' 起手仍然随机，可继续调整阵型与配招。';return true;
  }
  swapSkill(owner,outId,inId){
@@ -316,7 +316,9 @@ class Game {
    if(!u||u.hp<=0||u.stun>0||this.hand[o.slot]!==o.card){this.cancelOrder(o.slot);continue;}
    const range=CARDS[o.card].range*(this.casters(o.card).echo?.7:1);
    if(distance(u,o)<=range){this.cancelOrder(o.slot);this.cast(o.slot,o.x,o.y,u.id);continue;}
-   this.move(u,o,dt);
+   const d=distance(u,o),stop=Math.max(0,range-2);
+   const destination=this.arena==='clearing'?{x:o.x+(u.x-o.x)/d*stop,y:o.y+(u.y-o.y)/d*stop}:o;
+   this.move(u,destination,dt);
   }
  }
  comboHint(slot){
@@ -725,15 +727,20 @@ class Game {
   const peers=this.mains.filter(h=>h!==u&&h.hp>0),radius=t.objective?Math.min(42,(t.r||88)-10):u.range+4;
   const inRange=distance(u,t)<=(t.objective?radius+4:u.range+12);
   if(u.manualPosition&&inRange)return;if(!inRange)u.manualPosition=false;
-  const crowded=peers.some(h=>distance(u,h)<72);
+  // In the angled clearing camera, depth is compressed; reserve space in projection too.
+  const ranged=u.range>=150,gap=t.objective?72:ranged?110:82;
+  const separationDistance=(a,b)=>t.objective?distance(a,b):Math.hypot(a.x-b.x,(a.y-b.y)*.6);
+  // A closing melee opponent must still force a paid dodge/control decision, not free kiting.
+  if(!t.objective&&ranged&&this.units.some(e=>e.side&&e.hp>0&&e.range<=80&&distance(u,e)<140)){u.autoPoint=null;return;}
+  const crowded=peers.some(h=>separationDistance(u,h)<gap);
   if(distance(u,t)<=(t.objective?radius+4:u.range+12)&&!crowded){u.autoPoint=null;return;}
   const cached=u.autoPoint;
-  if(!cached||cached.targetId!==t.id||distance(cached.target,t)>18||distance(cached,t)>(t.objective?radius+4:u.range+8)||peers.some(h=>distance(cached,h)<60)){
+  if(!cached||cached.targetId!==t.id||distance(cached.target,t)>18||distance(cached,t)>(t.objective?radius+4:u.range+8)||peers.some(h=>separationDistance(cached,h)<gap-12)){
    let best=null;const angle=Math.atan2(u.y-t.y,u.x-t.x),slot=this.mains.indexOf(u);
    for(let i=0;i<32;i++){
     const turn=i===0?0:Math.ceil(i/2)*(i%2?1:-1)*Math.PI/16,theta=angle+turn,p={x:t.x+Math.cos(theta)*radius,y:t.y+Math.sin(theta)*radius};
     if(!this.valid(p.x,p.y)||p.x<110||p.x>900||p.y<60||p.y>440)continue;
-    const separation=peers.reduce((n,h)=>n+Math.max(0,82-distance(p,h))*5+(h.autoPoint&&h.autoPoint.targetId===t.id?Math.max(0,82-distance(p,h.autoPoint))*3:0),0);
+    const separation=peers.reduce((n,h)=>n+Math.max(0,gap+10-separationDistance(p,h))*7+(h.autoPoint&&h.autoPoint.targetId===t.id?Math.max(0,gap+10-separationDistance(p,h.autoPoint))*5:0),0);
     const score=distance(u,p)+separation+Math.abs(turn)*2+(slot%2?-.01:.01)*p.y;
     if(!best||score<best.score)best={...p,score};
    }
