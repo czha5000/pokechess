@@ -127,3 +127,33 @@ body[data-arena="clearing"] .hero-status.guarded{border:2px solid #b5ecff!import
 
 /* Let label avoidance measure the entire shield/health chip instead of a fixed 54px box. */
 body[data-arena="clearing"] .world-unit{width:max-content;max-width:144px;min-width:58px}
+
+/* Minimal battle anchors: names belong to setup/party, poison owns a dedicated persistent badge. */
+body[data-arena="clearing"]{--poison-ink:#f5e7ff;--poison-fill:#41224e;--poison-edge:#d6a6f6}
+body[data-arena="clearing"] .world-unit,body[data-arena="clearing"] .world-unit:not(.enemy),body[data-arena="clearing"] .world-unit.enemy,body[data-arena="clearing"] .world-unit.in-danger,body[data-arena="clearing"] .world-unit.can-block{width:max-content;min-width:14px;max-width:150px;background:none;border:0;padding:0;box-shadow:none}
+body[data-arena="clearing"] .world-unit .unit-name,body[data-arena="clearing"] .world-unit .unit-shield,body[data-arena="clearing"] .world-unit>small{display:none}
+body[data-arena="clearing"] .world-unit.is-setup .unit-name{display:block;font-size:11px;padding:2px 5px;background:#162c21ce;border-radius:4px}
+body[data-arena="clearing"] .world-unit>.unit-health{width:44px;height:4px!important;margin:0 auto;border:0!important;border-radius:2px!important;box-shadow:0 0 0 1px #11231dba;background:#15251cbb}
+body[data-arena="clearing"] .world-unit.is-boss>.unit-health{width:62px;height:5px!important}
+body[data-arena="clearing"] .world-unit.enemy>.unit-health>em{background:linear-gradient(#ffc7a8,#e28373)}
+body[data-arena="clearing"] .world-unit:not(.enemy)>.unit-health{display:none}
+.team-index{display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid #9aefff;border-radius:50%;background:#15333bcc;color:#d0f7ff;font:700 10px/1 system-ui;margin-bottom:2px}
+.team-index:empty{display:none}.unit-readouts{display:flex;align-items:center;justify-content:center;gap:3px}
+.poison-badge{position:relative;display:inline-flex;align-items:center;gap:4px;min-width:42px;height:24px;padding:1px 6px 3px;border-radius:7px;background:var(--poison-fill);border:1px solid var(--poison-edge);box-shadow:0 2px 4px #170d2280;color:var(--poison-ink);margin-top:3px;transform:scale(var(--poison-scale,1));transform-origin:center bottom;overflow:hidden;text-shadow:none}
+.poison-badge[hidden],.state-badge[hidden]{display:none!important}
+.poison-symbol{width:15px;height:19px;flex:none;overflow:visible}
+.poison-count{font:750 16px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.1px}
+.poison-tick{color:#f8dfff;font:bold 12px/1 system-ui;border-left:1px solid #ad77cb;padding-left:4px;margin-left:1px}
+.poison-tick:empty{display:none}
+.poison-clock{position:absolute;bottom:0;left:0;right:0;height:2px;background:#20102b}
+body[data-arena="clearing"] .poison-clock>em{display:block;height:2px;width:var(--poison-progress,0%);background:#dda5ff;box-shadow:0 0 3px #edc6ff}
+.state-badge{display:inline-flex;align-items:center;justify-content:center;color:#fff0ce;font:600 10px/18px system-ui;min-width:18px;padding:0 3px;background:#193026b5;border-radius:7px;margin-top:3px;text-shadow:0 1px 2px #15251d}
+body[data-arena="clearing"] .world-unit.relay-open::before{width:10px;height:10px;left:-10px;right:auto;top:0;border:0;background:none;color:#baffdf;font-size:12px;line-height:10px;text-shadow:0 1px 3px #0b2920}
+body[data-arena="clearing"] .world-unit .danger-copy{display:inline-block;background:#5c2033eb;border:1px solid #ff9aaa;border-radius:5px;padding:2px 4px;margin-top:2px;font-size:11px;color:#ffe3e6}
+body[data-arena="clearing"] .world-unit.can-block .danger-copy{background:#183e50e8;border-color:#a9e5f6;color:#d1f7ff}
+body[data-arena="clearing"] .world-unit .danger-copy:empty{display:none}
+body[data-arena="clearing"] .world-unit .hurt-copy{font-size:14px;background:#263027de;border-radius:5px;padding:2px 4px;margin-top:2px}
+body[data-arena="clearing"] .world-unit .hurt-copy:empty{display:none}
+body[data-arena="clearing"] .world-unit::after{background:#e1dcc673}
+@media(max-height:550px){body[data-arena="clearing"] .world-unit .danger-copy{font-size:10px}.poison-count{font-size:15px}.poison-badge{height:23px}.poison-symbol{width:14px;height:18px}}
+@media(prefers-reduced-motion:reduce){.poison-badge{transform:none}}
