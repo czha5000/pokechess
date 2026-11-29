@@ -54,7 +54,8 @@ Object.assign(CARDS.grit,{name:'岩甲',singleAlly:true,desc:'一个友方增加
 Object.assign(CARDS,{
  shieldbash:{owner:0,name:'盾击',icon:'盾',cost:2,range:180,r:40,wind:.4,type:'blast',single:true,damage:12,shieldBash:true,desc:'单体12＋自身当前护盾×0.5伤害，不消耗护盾'},
  toxinjet:{owner:3,name:'毒液喷射',icon:'毒',cost:2,range:270,r:40,wind:.35,type:'blast',single:true,damage:0,poison:8,desc:'单体附加8层中毒，无直接伤害'},
- proliferate:{owner:3,name:'毒性增殖',icon:'增',cost:2,range:280,r:40,wind:.4,type:'blast',single:true,damage:0,poisonGrow:true,desc:'目标毒层增加50%，向下取整；至少2层才能施放'},
+ proliferate:{owner:3,name:'毒性增殖',icon:'增',cost:2,range:280,r:40,wind:.4,type:'blast',single:true,damage:0,poisonGrow:true,poisonGrowMin:6,desc:'已有中毒才能施放：增加当前毒层的50%，向下取整，至少增加6层'},
+ poisonseed:{owner:6,name:'毒种',icon:'种',cost:1,range:270,r:40,wind:.3,type:'blast',single:true,damage:0,poison:2,poisonSeed:2,desc:'立即加2层毒；2秒、4秒后各加2层。重复施放独立补毒；收割不移除毒种'},
  toxinburst:{owner:6,name:'毒性催发',icon:'催',cost:2,range:280,r:40,wind:.3,type:'blast',single:true,damage:0,poisonBurst:true,desc:'立即结算一次当前毒伤，不减层，不重置自然结算计时'}
 });
 
@@ -67,11 +68,11 @@ const HEROES = [
  {kind:'pikachu',name:'皮卡丘',hp:125,atk:12,range:155,speed:58,icon:'电',desc:'电系 / 控制接力',skills:['needle','thunderwave','electroball','voltswitch','bolt']},
  {kind:'gengar',name:'耿鬼',hp:145,atk:14,range:150,speed:48,icon:'影',desc:'幽灵 / 条件爆发',skills:['shadowpin','shadowball','hex','substitute']}
 ];
-HEROES[0].skills.push('shieldbash');HEROES[4].skills.push('shieldbash');HEROES[3].skills.push('toxinjet','proliferate');HEROES[6].skills.push('toxinburst','harvest');
+HEROES[0].skills.push('shieldbash');HEROES[4].skills.push('shieldbash');HEROES[3].skills.push('toxinjet','proliferate');HEROES[6].skills.push('toxinburst','harvest','poisonseed');
 HEROES.forEach(h=>h.skills.push('tackle'));
 HEROES[1].skills.push('spark');HEROES[0].skills.push('waterneedle');HEROES[2].skills.push('needle');
 // Traits constrain learning; loadouts constrain normal casting.
-const requirements={thunderwave:'lightning',electroball:'lightning',voltswitch:'lightning',shadowpin:'ghost',shadowball:'ghost',hex:'ghost',substitute:'ghost',venom:'spore',vine:'plant',blossom:'plant',harvest:null,toxinjet:'spore',proliferate:'spore',toxinburst:'ghost',shieldbash:null,grit:'earth',rockrush:'earth',shieldstrike:'earth',bulwark:'earth',waterneedle:'water',needle:'lightning',spark:'normal',fire:'normal',meteor:'normal',ember:'normal',snare:'fox',tide:'water',shell:'water',spring:'water',rush:'water',lure:'turtle',retreat:'fox',bolt:'lightning',gale:'wind',flight:'wings',mend:'wings',pack:'wind'};
+const requirements={thunderwave:'lightning',electroball:'lightning',voltswitch:'lightning',shadowpin:'ghost',shadowball:'ghost',hex:'ghost',substitute:'ghost',venom:'spore',vine:'plant',blossom:'plant',harvest:null,toxinjet:'spore',proliferate:'spore',toxinburst:'ghost',poisonseed:'ghost',shieldbash:null,grit:'earth',rockrush:'earth',shieldstrike:'earth',bulwark:'earth',waterneedle:'water',needle:'lightning',spark:'normal',fire:'normal',meteor:'normal',ember:'normal',snare:'fox',tide:'water',shell:'water',spring:'water',rush:'water',lure:'turtle',retreat:'fox',bolt:'lightning',gale:'wind',flight:'wings',mend:'wings',pack:'wind'};
 const traitSets=[['water','turtle'],['normal','fox'],['lightning','wind','wings'],['plant','spore'],['earth'],['lightning'],['ghost','poison']];
 HEROES.forEach((h,i)=>h.traits=traitSets[i]);
 Object.entries(CARDS).forEach(([id,c])=>c.requires=requirements[id]||null);
@@ -142,7 +143,7 @@ const WAVE_PLANS=[
  [[0,'boss',1,760,345],[0,'ambush',0,800,155],[0,'archer',1,870,405],[0,'rage',1,850,265]]
 ];
 TACTICS.shieldcraft={name:'积盾与兑现',party:[0,4],roles:[],guide:'护盾可累加；盾击保留护盾，碎甲重击消耗全部盾。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.shieldcraft.loadouts[0]=['waterneedle','shell','shieldbash','rush'];TACTICS.shieldcraft.loadouts[4]=['grit','bulwark','shieldbash','shieldstrike'];
-TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'毒层无上限，每2秒结算后减1；普通攻击不耗毒。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','blossom'];TACTICS.toxincraft.loadouts[6]=['shadowpin','toxinburst','harvest','substitute'];
+TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'毒层无上限，每2秒结算后减1；普通攻击不耗毒。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','blossom'];TACTICS.toxincraft.loadouts[6]=['poisonseed','toxinburst','shadowpin','substitute'];
 const ENEMY_INFO={raider:'近战消耗：保护脆弱后排。',brute:'中距蓄力冲撞，收招后拉开；受击追击攻击者12秒，可侧移或打断。',archer:'延迟轰炸锁定落点：离开预警圈。',rage:'每8秒蓄怒强化大招：优先击破，或留控制打断。',crystal:'远程晶焰轰击，贴近会拉开；4秒内4次直接命中破甲，破甲后爆发。',regen:'4秒未受伤开始回血：孢毒或持续进攻压制回血。',guard:'护链保护附近同伴：击杀护卫或击退拉开连接。',priest:'吟唱强化同伴下一次大招：保留落雷或咬住打断。',ambush:'标记远程主力位置后突袭：保留位移躲落点。',boss:'蓄力重锤，收招时停步停攻：拖角色闪避，高费技能反击。'};
 Object.values(CARDS).forEach(c=>{c.tags=[];if(c.poison||c.harvest)c.tags.push('孢毒');if(c.shieldStrike)c.tags.push('护甲转伤');if(c.single)c.tags.push('单体');if(c.burn)c.tags.push('点燃');if(c.stun)c.tags.push('打断');if(c.type==='dash')c.tags.push('位移');if(c.centerDamage)c.tags.push('单体爆发');if(c.type==='firefield'||c.type==='blast'&&!c.centerDamage&&!c.single)c.tags.push('范围压制');if(c.type==='shield'||c.type==='lure'||c.shield)c.tags.push('保护');if(c.type==='heal'||c.type==='healfield'||c.heal)c.tags.push('治疗');if(c.spread||c.pull||c.push||c.control||c.allySetupBonus)c.tags.push('协作');if(c.type==='pack')c.tags.push('召唤');});
 
@@ -172,11 +173,11 @@ const MECHANICS={
 };
 Object.entries(CARDS).forEach(([id,c])=>{
  const keys=[],notes=[];if(c.poison||c.control||c.damage){keys.push('relay');notes.push(c.poison||c.control?'施加状态后留下6秒同伴追击机会。':'可兑现同伴追击：基础伤害+50%（至少16），不消耗毒层。');}c.controlKind=c.control?(c.requires==='lightning'?'paralysis':'control'):null;
- if(c.poison){keys.push('poison');notes.push('施加中毒'+c.poison+'层；无上限，不重置结算计时。');}
+ if(c.poison){keys.push('poison');notes.push('施加中毒'+c.poison+'层；无上限，不重置结算计时。');if(c.poisonSeed)notes.push('2秒、4秒后各追加2层；每次毒种独立计时，收割不移除毒种。');}
  if(c.doubleShield)notes.push('先按命中时已有护盾额外增加100%，再加本招护盾；残响按效力缩减增加量。');
  if(c.expose)notes.push('中心目标易伤4秒：受到直接伤害提高25%，不叠层，不提高中毒或灼烧。');
  if(c.shieldBash){keys.push('armor','shield');notes.push('按命中时盾量追加50%伤害，不消耗护盾。');}
- if(c.poisonGrow||c.poisonBurst){keys.push('poison');notes.push(c.poisonGrow?'增加当前毒层的50%，向下取整。':'立即结算一次毒伤，保留层数和自然计时。');}
+ if(c.poisonGrow||c.poisonBurst){keys.push('poison');notes.push(c.poisonGrow?'增加当前毒层的50%，向下取整，至少增加6层；残响按效力缩放。':'立即结算一次毒伤，保留层数和自然计时。');}
  if(c.control){keys.push(c.controlKind);notes.push('施加'+(c.controlKind==='paralysis'?'麻痹':'牵制')+c.control+'秒：移动减速35%，不叠加。');}
  if(c.stun){keys.push('stun');notes.push('眩晕'+c.stun+'秒，并打断蓄力。');}
  if(c.allySetupBonus){keys.push('setup');notes.push('异常增伤：同伴施加的中毒／麻痹／牵制满足条件，额外+'+c.allySetupBonus+'伤害，不随状态数量叠加。');}
@@ -347,7 +348,7 @@ class Game {
   else if(caster.busy)reason=caster.name+'正在施法。';
   else if(caster.stun>0)reason=caster.name+'被控制，暂时不能施法。';
   else if(c.type==='pack'&&this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>2)reason='风速狗最多同时存在 4 只。';
-  else if((c.poisonGrow||c.poisonBurst)&&!this.skillTargets(c,point).some(t=>this.active(t.poison)&&t.poison.stacks>=(c.poisonGrow?2:1)))reason='目标中毒层数不足。';
+  else if((c.poisonGrow||c.poisonBurst)&&!this.skillTargets(c,point).some(t=>this.active(t.poison)&&t.poison.stacks>=1))reason='目标中毒层数不足。';
   else if(this.availableEnergy<c.cost)reason='灵能不足：需要 '+c.cost+' 点。';
   const outOfRange=!reason&&distance(caster,point)>range;
   if(outOfRange)reason='超出射程，可下达靠近施法指令。';
@@ -408,8 +409,19 @@ class Game {
   this.coopEvents.push(event);if(this.coopEvents.length>8)this.coopEvents.shift();
   this.effects.push({kind:'coop',x:target.x,y:target.y,r:40,text:ids.length===3?'三兽合击':kind,life:1.4,max:1.4});
  }
- applyPoison(u,p){if(u.hp<=0)return;this.markRelay(u,p);const old=this.active(u.poison)?u.poison:null,amount=Math.max(1,Math.floor((CARDS[p.card]?.poison||3)*p.potency));u.poison={sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??this.time+2};}
+ applyPoison(u,p){if(u.hp<=0)return;if(!p.delayedPoison)this.markRelay(u,p);const old=this.active(u.poison)?u.poison:null,amount=Math.max(1,Math.floor((CARDS[p.card]?.poison||3)*p.potency));u.poison={sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??(p.poisonAt??this.time)+2};}
 
+ // Process both clocks chronologically; seed additions precede damage on equal timestamps.
+ tickPoison(u){
+  while(u.hp>0&&this.phase==='battle'){
+   const seed=(u.poisonSeeds||[]).filter(s=>s.remaining>0).sort((a,b)=>a.nextTick-b.nextTick)[0];
+   const addAt=seed?.nextTick??Infinity,damageAt=this.active(u.poison)?u.poison.nextTick:Infinity;
+   if(Math.min(addAt,damageAt)>this.time+1e-9)break;
+   if(addAt<=damageAt){this.applyPoison(u,{...seed,delayedPoison:true,poisonAt:addAt});seed.nextTick+=2;seed.remaining--;}
+   else{const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0,feedbackType:'poison'});poison.stacks=Math.max(0,poison.stacks-1);if(!poison.stacks)u.poison=null;}
+  }
+  if(u.poisonSeeds)u.poisonSeeds=u.hp>0?u.poisonSeeds.filter(s=>s.remaining>0):[];
+ }
  markRelay(u,p){if(u.hp>0&&u.kind!=='seal')u.relay={sourceId:p.casterId,token:p.id,strength:p.potency,until:this.time+6};}
  relayMark(u,casterId){return this.active(u.relay)&&u.relay.sourceId!==casterId?u.relay:null;}
  setupMark(u,casterId){return [u.poison,u.controlTag].find(m=>this.active(m)&&m.sourceId!==casterId);}
@@ -446,7 +458,7 @@ class Game {
   let highlighted=[],notes=[];
   if(c.damage){const marked=targets.filter(u=>this.relayMark(u,caster.id));highlighted.push(...marked);if(marked.length)notes.push('同伴追击：本招基础伤害+50%（至少16），每个机会只兑现一次');}
   if(c.centerRadius){const center=this.meteorTarget(c,point);if(center)highlighted.push(center);notes.push(center?'中心重击 '+center.name+' '+Math.round(c.centerDamage*potency*this.power)+'；其他目标溅射 '+Math.round(c.damage*potency*this.power):'中心35范围内无目标，仅造成外围溅射；命中时重判');}
-  if(c.harvest||c.poisonGrow||c.poisonBurst){const poisoned=targets.filter(u=>this.active(u.poison));highlighted.push(...poisoned);notes.push(c.harvest?'消耗全部毒层，每层追加2伤害':c.poisonGrow?'现有毒层增加50%，不重置结算计时':'立即结算当前毒伤，不消耗层数');}
+  if(c.harvest||c.poisonGrow||c.poisonBurst){const poisoned=targets.filter(u=>this.active(u.poison));highlighted.push(...poisoned);notes.push(c.harvest?'消耗全部毒层，每层追加2伤害':c.poisonGrow?'现有毒层增加50%，至少增加6层，不重置结算计时':'立即结算当前毒伤，不消耗层数');}
   if(c.allySetupBonus){const marked=targets.filter(u=>this.setupMark(u,caster.id));highlighted.push(...marked);notes.push(marked.length?'可接同伴标记，追加至多 '+Math.round(c.allySetupBonus*potency*this.power)+' 伤害；命中时重判':'需要同伴的孢毒或牵制；自己的标记不追加协攻伤害');}
   if(c.shieldStrike)notes.push('命中消耗自身全部盾，当前可追加 '+Math.round(caster.shield*1.5*potency*this.power)+' 伤害');
   const name=id=>this.mains.find(u=>u.id===id)?.name||'同伴';
@@ -543,7 +555,7 @@ class Game {
    const burn=this.active(u.burn)&&u.burn.sourceId!==p.casterId?{...u.burn}:null;
    let armorExtra=0;const caster=this.mains.find(h=>h.id===p.casterId);if(c.shieldStrike&&caster?.hp>0){const ward=this.wardInfo(caster),spent=caster.shield;caster.shield=0;if(caster.ward)caster.ward.amount=0;armorExtra=spent*1.5*s*this.power;if(ward&&spent)this.cooperate('援盾碎甲',u,[ward.sourceId,p.casterId],p.id+':armor:'+u.id);}
    if(c.shieldBash&&caster)armorExtra=caster.shield*.5*s*this.power;
-   if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=Math.floor(u.poison.stacks*.5*s);else this.hit(u,u.poison.stacks*s*this.power,{...source,feedbackType:'skill'});}continue;}
+   if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=Math.max(1,Math.floor(Math.max(u.poison.stacks*.5,c.poisonGrowMin||0)*s));else this.hit(u,u.poison.stacks*s*this.power,{...source,feedbackType:'skill'});}continue;}
    const extra=c.detonate&&burn?c.detonate*s*this.power:0;
    if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
@@ -551,6 +563,7 @@ class Game {
    if(c.stun)u.stun=Math.max(u.stun,c.stun*s);if(c.push)this.push(u,source,c.push*s);
    if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal'){u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};this.markRelay(u,p);}
    if(c.poison)this.applyPoison(u,p);
+   if(c.poisonSeed&&u.hp>0)(u.poisonSeeds??=[]).push({id:p.id,card:p.card,casterId:p.casterId,potency:s,nextTick:this.time+2,remaining:c.poisonSeed});
    if(c.burn)this.applyBurn(u,{sourceId:p.casterId,token:p.id,dps:c.burn*s*this.power});
    if(c.spread&&burn&&u.hp>0)burning.push({u,burn});
   }
@@ -853,7 +866,7 @@ class Game {
     this.hit(u,u.burn.dps*Math.min(dt,u.burn.until-this.time),{x:u.x,y:u.y,side:0,feedbackType:'burn'});
     if(u.hp<=0||this.phase!=='battle')continue;
    }
-   if(this.active(u.poison)){while(u.poison&&u.poison.nextTick<=this.time+1e-9&&u.hp>0){const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0,feedbackType:'poison'});poison.stacks=Math.max(0,poison.stacks-1);if(!poison.stacks)u.poison=null;}if(u.hp<=0||this.phase!=='battle')continue;}
+   this.tickPoison(u);if(u.hp<=0||this.phase!=='battle')continue;
    u.flash=Math.max(0,u.flash-dt);const decay=Math.max(0,dt-Math.max(0,u.shieldTime));u.shieldTime=Math.max(0,u.shieldTime-dt);if(decay&&u.shield>0){const factor=Math.pow(.9,decay);u.shield*=factor;if(u.ward)u.ward.amount*=factor;if(u.shield<.1){u.shield=0;if(u.ward)u.ward.amount=0;}}
 
    u.hold=Math.max(0,u.hold-dt);u.dodgeCooldown=Math.max(0,(u.dodgeCooldown||0)-dt);

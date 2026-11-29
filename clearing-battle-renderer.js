@@ -131,7 +131,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    const root=new THREE.Group(),visual=rigged.has(u.kind)?cloneSkeleton(template):template.clone(true),owned=new Set();root.add(visual);scene.add(root);const contact=new THREE.Mesh(footGeo,footMaterial);contact.rotation.x=-Math.PI/2;contact.position.y=.008;root.add(contact);
    visual.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of Array.isArray(o.material)?o.material:[o.material]){m.userData.baseEmission=m.emissive?.clone();m.userData.baseEmissionIntensity=m.emissiveIntensity;owned.add(m);}o.castShadow=true;o.receiveShadow=true;}});
    const hit=new THREE.Mesh(pickGeo,pickMat);hit.position.y=(heights[u.kind]||.7)*.42;hit.scale.set(u.kind==='boss'?.48:.30,(heights[u.kind]||.7)*.5,.32);root.add(hit);pickTargets.push(hit);
-   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b class="unit-name"></b><span class="team-index"></span><i class="unit-health"><span class="hp-trail"></span><em></em><span class="hp-forecast"></span></i><div class="unit-readouts"><span class="poison-badge" hidden><svg class="poison-symbol" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1C8 5 2 10 2 15a8 8 0 0016 0C18 10 12 5 10 1Z" fill="#d4a4ff" stroke="#f4e4ff" stroke-width="1.4"/><circle cx="7" cy="14" r="1.6" fill="#44204f"/><circle cx="13" cy="14" r="1.6" fill="#44204f"/><path d="M7 18h6" stroke="#44204f" stroke-width="1.5"/></svg><strong class="poison-count"></strong><span class="poison-tick"></span><i class="poison-clock"><em></em></i></span><span class="state-badge" hidden></span></div><div class="unit-shield"></div><small></small><div class="danger-copy"></div><div class="hurt-copy"></div><div class="forecast-copy"></div>';labelsRoot.append(el);
+   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b class="unit-name"></b><span class="team-index"></span><i class="unit-health"><span class="hp-trail"></span><em></em><span class="hp-forecast"></span></i><div class="unit-readouts"><span class="poison-badge" hidden><svg class="poison-symbol" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1C8 5 2 10 2 15a8 8 0 0016 0C18 10 12 5 10 1Z" fill="#d4a4ff" stroke="#f4e4ff" stroke-width="1.4"/><circle cx="7" cy="14" r="1.6" fill="#44204f"/><circle cx="13" cy="14" r="1.6" fill="#44204f"/><path d="M7 18h6" stroke="#44204f" stroke-width="1.5"/></svg><strong class="poison-count"></strong><span class="poison-future"></span><span class="poison-tick"></span><i class="poison-clock"><em></em></i></span><span class="state-badge" hidden></span></div><div class="unit-shield"></div><small></small><div class="danger-copy"></div><div class="hurt-copy"></div><div class="forecast-copy"></div>';labelsRoot.append(el);
    a={root,visual,owned,hit,el,kind:u.kind,x:u.x,y:u.y,clock:0,gameTime:game.time};
    if(rigged.has(u.kind)){a.bones=[];a.skeletons=new Set();visual.traverse(o=>{if(o.isBone)a.bones.push(o);if(o.isSkinnedMesh){a.skeletons.add(o.skeleton);o.frustumCulled=false;}});}
    if(clips.has(u.kind)){a.clips=clips.get(u.kind);a.mixer=new THREE.AnimationMixer(visual);}
@@ -157,9 +157,11 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   // Poison owns its own channel: recovery, control and armor must never replace its count.
   const stacks=game.active(u.poison)?u.poison.stacks:0,poison=a.el.querySelector('.poison-badge');
   if(stacks>(a.poisonStacks||0))a.poisonUpAt=game.time;
-  a.poisonStacks=stacks;poison.hidden=!(stacks>0);a.el.classList.toggle('poisoned',stacks>0);
-  a.el.querySelector('.poison-count').textContent=stacks>0?String(stacks):'';
-  poison.setAttribute('aria-label',u.name+'：中毒 '+stacks+' 层');poison.title='中毒 '+stacks+' 层；每2秒结算后减1层';
+  const future=(u.poisonSeeds||[]).reduce((n,s)=>n+s.remaining*Math.max(1,Math.floor((window.DeployGame.CARDS[s.card]?.poison||2)*s.potency)),0);
+  a.el.querySelector('.poison-future').textContent=future?'待+'+future:'';
+  a.poisonStacks=stacks;poison.hidden=!(stacks>0||future>0);a.el.classList.toggle('poisoned',stacks>0);
+  a.el.querySelector('.poison-count').textContent=stacks>0||future>0?String(stacks):'';
+  poison.setAttribute('aria-label',u.name+'：中毒 '+stacks+' 层'+(future?'，毒种待补'+future+'层':''));poison.title='中毒 '+stacks+' 层；每2秒结算后减1层'+(future?'；毒种还会补'+future+'层':'');
   const progress=stacks?clamp(1-(u.poison.nextTick-game.time)/2,0,1):0;
   poison.style.setProperty('--poison-progress',(progress*100)+'%');
   const bump=stacks&&!reduced.matches?Math.max(0,1-(game.time-(a.poisonUpAt??-10))/.28):0;

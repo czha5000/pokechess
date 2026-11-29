@@ -157,3 +157,6 @@ body[data-arena="clearing"] .world-unit .hurt-copy:empty{display:none}
 body[data-arena="clearing"] .world-unit::after{background:#e1dcc673}
 @media(max-height:550px){body[data-arena="clearing"] .world-unit .danger-copy{font-size:10px}.poison-count{font-size:15px}.poison-badge{height:23px}.poison-symbol{width:14px;height:18px}}
 @media(prefers-reduced-motion:reduce){.poison-badge{transform:none}}
+
+/* Future seed additions are not current poison stacks. */
+.poison-future{font:600 10px/1 system-ui;color:#dec8eb;white-space:nowrap}.poison-future:empty{display:none}
