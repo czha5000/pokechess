@@ -58,7 +58,8 @@ function mechanismPanel(ids){const keys=[...new Set(ids.flatMap(id=>CARDS[id].me
 
 function battleRecap(){
  const l=game.battleLedger;if(!l)return '';const n=x=>Math.round(x),last=l.deaths.at(-1)||[...l.hits].sort((a,b)=>b.damage-a.damage)[0],d=l.damage,s=l.spent;
- return '<details class="battle-recap" open><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
+ const enemy=l.enemy,amount=x=>x>0&&x<.1?'&lt;0.1':Number((x||0).toFixed(1)),enemyRecap=enemy?'<p class="recap-enemy">本场敌方出手：普攻 '+enemy.basic.count+' 次（主力扣血 '+amount(enemy.basic.hp)+' / 吸盾 '+amount(enemy.basic.shield)+'）；已完成伤害大招 '+enemy.special.count+' 次（主力扣血 '+amount(enemy.special.hp)+' / 吸盾 '+amount(enemy.special.shield)+'）。</p><small>次数含对其他目标的出手，大招落空也计；不计吟唱、打断及死亡前未完成的蓄力。扣血/吸盾仅统计我方主力，不含灵核、诱饵或召唤物；每场重新计数。</small>':'';
+ return '<details class="battle-recap" open><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+enemyRecap+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
 }
 function reset(wave=0){dodgeDrag=null;dodgePreview=null;
  lockedCaster=null;cardDrag=null;replaceSkill=null;hidePicker();
@@ -120,7 +121,7 @@ function partyUI(){
 }
 function ui(){
  const setup=game.phase==='setup',opening=game.phase==='opening',battle=game.phase==='battle';
- document.body.dataset.phase=game.phase;
+ document.body.dataset.phase=game.phase;document.body.dataset.wave=String(game.wave);
  startDock.hidden=!setup;const beginParent=setup?startDock:beginHome;if($('begin').parentElement!==beginParent)beginParent.append($('begin'));
  document.body.classList.toggle('is-paused',game.paused);
  document.body.classList.toggle('is-aiming',selected>=0||!!dodgeDrag||mode==='capture');
@@ -129,6 +130,7 @@ function ui(){
  if(intent){$('danger-status').textContent=intent.locked?'落点已锁定 · 可打断':'下一次行动 · 预计';$('danger-name').textContent=intent.actor.name+' · '+intent.name;$('danger-detail').textContent=(intent.locked?'目标：':'预计目标：')+intent.targetName+' · '+(intent.damage?Math.round(intent.damage)+'伤害':'强化同伴');$('danger-time').textContent=intent.locked?Math.max(0,intent.wait).toFixed(1)+'s':intent.inRange?'≥'+intent.readyIn.toFixed(1)+'s':'接近后';$('danger-fill').style.width=(intent.locked?Math.min(100,Math.max(0,1-intent.wait/intent.wind)*100):Math.max(0,1-intent.readyIn/intent.cooldown)*100)+'%';$('danger').classList.toggle('urgent',!!intent.locked&&intent.wait<.6);$('danger').classList.toggle('forecast',!intent.locked);}
  const label={setup:'战前布阵',opening:'选择起手',battle:'实时交战',reward:'营地休整',victory:'旅程完成',defeat:'挑战失败'};
  $('phase').textContent=game.paused?(game.pauseSource==='tactical'?'思考 '+Math.ceil(game.pauseRemaining)+'s':'保护暂停'):label[game.phase];
+ $('core').hidden=game.arena==='clearing'&&game.wave!==0;
  $('core').textContent='灵核 '+Math.ceil(game.core.hp)+' / '+game.core.max;
  $('wave').textContent=(game.wave+1)+' / 3 · '+game.mission.name;
  $('time').textContent=Math.ceil(game.mission.limit-game.waveTime)+'s';
@@ -202,7 +204,7 @@ function ui(){
  if(!battle)hidePicker();
  if(['reward','victory','defeat'].includes(game.phase)&&shown!==key){
   shown=key;selected=-1;mode='card';$('overlay').hidden=false;
-  const stats=battleRecap()+'<p class="stats">出牌 '+game.stats.played+' · 配合 '+game.stats.cooperations+(game.activeHeroes.length===3?' · 三兽合击 '+game.stats.trios:'')+' · 收服 '+game.stats.captures+' · 治疗 '+Math.round(game.stats.healed)+'</p>';
+  const stats=battleRecap()+'<p class="stats">旅程累计：出牌 '+game.stats.played+' · 配合 '+game.stats.cooperations+(game.activeHeroes.length===3?' · 三兽合击 '+game.stats.trios:'')+' · 收服 '+game.stats.captures+' · 治疗 '+Math.round(game.stats.healed)+'</p>';
   const captures=game.captured.length?'<p>收服记录：'+game.captured.map(u=>u.name).join('、')+'（暂未开放换队）</p>':'';
   if(game.phase==='reward'){
    const healButtons=HEROES.map((h,i)=>(game.wounds[i]||game.damageCarry[i]>0)?'<button data-heal="'+i+'"><b>治疗 '+h.name+'</b><small>'+Math.ceil(game.journeyHP(i))+'/'+game.journeyMax(i)+'生命 → 恢复40%最大生命并清除伤势；放弃本营地遗物</small></button>':'').join('');

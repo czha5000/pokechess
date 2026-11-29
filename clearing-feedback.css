@@ -162,3 +162,32 @@ body[data-arena="clearing"] .world-unit::after{background:#e1dcc673}
 .poison-future{font:600 10px/1 system-ui;color:#dec8eb;white-space:nowrap}.poison-future:empty{display:none}
 .state-badge.counter-ready{background:#123e35ed;color:#b5ffe3;border:1px solid #74cbb0;font-weight:750}
 .state-badge.empowered{background:#49255ded;color:#f0c8ff;border:1px solid #ce93ef}
+
+/* A stable combat anchor: transient readouts never alter the health bar origin. */
+body[data-arena="clearing"] .world-unit:not(.is-setup){width:62px;min-width:62px;max-width:62px;height:6px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.team-index{position:absolute;left:24px;top:0;margin:0}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.unit-readouts{position:absolute;top:7px;left:50%;width:max-content;transform:translateX(-50%)}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.danger-copy,
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.hurt-copy,
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.forecast-copy{position:absolute;left:50%;width:max-content;transform:translateX(-50%);margin:0}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.danger-copy{top:17px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.hurt-copy{top:36px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.forecast-copy{top:35px}
+body[data-arena="clearing"] .world-unit:not(.is-setup):not(.enemy)>.forecast-copy{top:55px}
+
+/* Top HUD only: compact fallback, no new menu or pause lifecycle.
+   Keep the existing objective in #field-note and one clock in .status.
+   This block intentionally does not style portraits, health, damage or world labels. */
+@media(orientation:landscape) and (max-height:550px){
+ body[data-arena="clearing"][data-phase="battle"] main{grid-template-rows:28px minmax(0,1fr) 118px}
+ body[data-arena="clearing"][data-phase="battle"] header{height:28px;min-height:0;padding-left:160px;justify-content:flex-end;min-width:0}
+ body[data-arena="clearing"][data-phase="battle"] header>div{display:none}
+ body[data-arena="clearing"][data-phase="battle"] header nav{height:28px;gap:5px;flex-wrap:nowrap;min-width:0}
+ body[data-arena="clearing"][data-phase="battle"] header nav button,
+ body[data-arena="clearing"][data-phase="battle"] nav #help-toggle{height:28px;min-height:28px;padding:2px 8px;font-size:11px;line-height:20px;white-space:nowrap;border-radius:7px;margin-top:0;margin-bottom:0}
+ body[data-arena="clearing"][data-phase="battle"] header #restart{margin-right:0}
+ body[data-arena="clearing"][data-phase="battle"] header #pause{min-width:94px}
+ body[data-arena="clearing"][data-phase="battle"] .status{height:28px;max-width:155px;min-width:0;gap:8px;margin:0;justify-self:start;align-self:center;font-size:10px;white-space:nowrap}
+ body[data-arena="clearing"][data-phase="battle"] .status #wave{display:none}
+ body[data-arena="clearing"][data-phase="battle"] .status #time{font-variant-numeric:tabular-nums;color:var(--text)}
+}

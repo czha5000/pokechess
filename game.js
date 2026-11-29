@@ -263,7 +263,7 @@ class Game {
   for(const i of slots)this.hand[i]=this.deck.shift();
   this.deck.push(...removed);this.shuffle(this.deck);this.mulliganUsed=true;
   this.phase='battle';this.paused=false;this.pauseSource=null;this.pauseRemaining=12;
-  this.battleLedger={heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
+  this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
   const waves=WAVE_PLANS[this.wave];
   this.schedule=waves.map(([t,k,l,x,y])=>({t,k,l,x,y}));
   if(this.wave===2){this.seal=this.unit({kind:'seal',name:'裂隙封印',hp:this.activeHeroes.length===2?400:530,atk:0,range:0,speed:0},this.mission.x,this.mission.y,1);this.units.push(this.seal);}
@@ -533,6 +533,7 @@ class Game {
   const done=Math.min(u.hp,n);u.hp=Math.max(0,u.hp-n);u.flash=.13;
   if(u.side===1&&source?.side===0){this.stats.damage+=done;if(this.battleLedger){const kind=['skill','poison'].includes(source.feedbackType)?source.feedbackType:source.hitToken?.startsWith('a')?'basic':'other';this.battleLedger.damage[kind]+=done;}}
   const row=!u.side&&u.hero!==undefined?this.battleLedger?.heroes.find(r=>r.hero===u.hero):null;
+  if(row&&source?.side===1&&this.battleLedger?.enemy){const kind=source.feedbackType==='enemy-skill'?'special':source.direct&&source.hitToken?.startsWith('a')?'basic':null;if(kind){this.battleLedger.enemy[kind].hp+=done;this.battleLedger.enemy[kind].shield+=absorbed;}}
   if(row){row.damage+=done;row.absorbed+=absorbed;if(done>0){const event={time:this.waveTime,target:u.name,source:source?.name||'持续效果',move:source?.moveName||'普通攻击',damage:done,dead:u.hp<=0};this.battleLedger.hits.push(event);if(event.dead)this.battleLedger.deaths.push(event);if(this.battleLedger.hits.length>12)this.battleLedger.hits.shift();}}
 
   if(!u.side&&u.hero!==undefined&&(done>0||absorbed>=1)){const old=u.lastImpact,merge=old&&this.time-(old.startedAt??old.at)<=.4;u.lastImpact={hp:(merge?old.hp:0)+done,shield:(merge?old.shield:0)+absorbed,startedAt:merge?(old.startedAt??old.at):this.time,at:this.time};}
@@ -662,7 +663,7 @@ class Game {
   // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
   if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
   if(p.wait>0)return true;
-  u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
+  u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;if(this.battleLedger?.enemy)this.battleLedger.enemy.special.count++;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
   if(p.kind==='chant'){if(this.supportTrial){const t=this.supportBoss();if(t&&t.id===p.targetId&&distance(t,u)<=420)t.empoweredUntil=this.time+30;}else for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
   let blocked=false,hits=0,allShielded=true;
   for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);hits++;if((t.shield||0)<damage)allShielded=false;if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
@@ -895,7 +896,7 @@ class Game {
    if(t.objective){if(u.side)this.enemyMove(u,t,dt);else this.playerMove(u,t,dt);continue;}
    if(u.side){this.enemyMove(u,t,dt);}else if(!cleanup)this.playerMove(u,t,dt);
    if(distance(u,t)>u.range+12)continue;
-   else if(u.attack<=0){if(u.side){if(!(u.basicCredits>0)||this.units.some(e=>e.hp>0&&e.side&&e.special))continue;u.basicCredits--;this.stats.enemyBasics=(this.stats.enemyBasics||0)+1;}u.attack=u.side?(u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic):(u.hero!==undefined?PLAYER_BASIC_INTERVAL:1.25);this.hit(t,u.atk,{...u,direct:true,hitToken:'a'+(++this.serial)});}
+   else if(u.attack<=0){if(u.side){if(!(u.basicCredits>0)||this.units.some(e=>e.hp>0&&e.side&&e.special))continue;u.basicCredits--;this.stats.enemyBasics=(this.stats.enemyBasics||0)+1;if(this.battleLedger?.enemy)this.battleLedger.enemy.basic.count++;}u.attack=u.side?(u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic):(u.hero!==undefined?PLAYER_BASIC_INTERVAL:1.25);this.hit(t,u.atk,{...u,direct:true,hitToken:'a'+(++this.serial)});}
   }
   this.units=this.units.filter(u=>u.hp>0);
   if(this.phase!=='battle')return;

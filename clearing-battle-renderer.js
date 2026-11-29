@@ -185,7 +185,16 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   const occupied=[],fieldRect=canvas.getBoundingClientRect();
   for(const el of canvas.parentElement.querySelectorAll('.field-note')){if(el.hidden||!el.textContent)continue;const r=el.getBoundingClientRect();if(r.width&&r.height)occupied.push({left:r.left-fieldRect.left-4,right:r.right-fieldRect.left+4,top:r.top-fieldRect.top-4,bottom:r.bottom-fieldRect.top+4});}
   const items=[...actors.values()].filter(a=>a.seen&&!a.el.hidden&&a.labelPoint).sort((a,b)=>Number(a.unit.side)-Number(b.unit.side)||a.labelPoint.y-b.labelPoint.y||String(a.unit.id).localeCompare(String(b.unit.id)));
-  for(const a of items){const p=a.labelPoint,w=a.el.offsetWidth,h=a.el.offsetHeight,baseX=clamp(p.x,w/2+5,viewW-w/2-5),baseY=clamp(p.y,h+6,viewH-6);let best=null;
+  for(const a of items){const p=a.labelPoint;
+   // Combat bars belong to fixed world anchors. Transient poison, damage and aim
+   // copy must not resize/re-sort the anchor and push every nearby bar around.
+   if(!a.el.classList.contains('is-setup')){
+    const half=a.unit.kind==='boss'?31:a.unit.side?22:7;
+    const x=clamp(p.x,half+6,viewW-half-6),y=clamp(p.y,8,viewH-52);
+    a.el.style.transform=`translate(${x}px,${y}px) translateX(-50%)`;
+    a.el.style.setProperty('--leader-length','0px');continue;
+   }
+   const w=a.el.offsetWidth,h=a.el.offsetHeight,baseX=clamp(p.x,w/2+5,viewW-w/2-5),baseY=clamp(p.y,h+6,viewH-6);let best=null;
    for(const dy of [0,h+6,-h-6])for(const dx of [0,w+8,-w-8,2*(w+8),-2*(w+8)]){
     const x=clamp(baseX+dx,w/2+5,viewW-w/2-5),y=clamp(baseY+dy,h+6,viewH-6),box={left:x-w/2,right:x+w/2,top:y-h,bottom:y};
     const overlap=occupied.reduce((n,r)=>n+Math.max(0,Math.min(box.right,r.right)-Math.max(box.left,r.left)+4)*Math.max(0,Math.min(box.bottom,r.bottom)-Math.max(box.top,r.top)+4),0),score=overlap*100+Math.abs(x-p.x)+Math.abs(y-p.y)*1.6;
