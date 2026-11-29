@@ -131,7 +131,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    const root=new THREE.Group(),visual=rigged.has(u.kind)?cloneSkeleton(template):template.clone(true),owned=new Set();root.add(visual);scene.add(root);const contact=new THREE.Mesh(footGeo,footMaterial);contact.rotation.x=-Math.PI/2;contact.position.y=.008;root.add(contact);
    visual.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of Array.isArray(o.material)?o.material:[o.material]){m.userData.baseEmission=m.emissive?.clone();m.userData.baseEmissionIntensity=m.emissiveIntensity;owned.add(m);}o.castShadow=true;o.receiveShadow=true;}});
    const hit=new THREE.Mesh(pickGeo,pickMat);hit.position.y=(heights[u.kind]||.7)*.42;hit.scale.set(u.kind==='boss'?.48:.30,(heights[u.kind]||.7)*.5,.32);root.add(hit);pickTargets.push(hit);
-   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b></b><i><span class="hp-trail"></span><em></em><span class="hp-forecast"></span></i><div class="unit-shield"></div><small></small><div class="forecast-copy"></div>';labelsRoot.append(el);
+   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b></b><i><span class="hp-trail"></span><em></em><span class="hp-forecast"></span></i><div class="unit-shield"></div><small></small><div class="danger-copy"></div><div class="hurt-copy"></div><div class="forecast-copy"></div>';labelsRoot.append(el);
    a={root,visual,owned,hit,el,kind:u.kind,x:u.x,y:u.y,clock:0,gameTime:game.time};
    if(rigged.has(u.kind)){a.bones=[];a.skeletons=new Set();visual.traverse(o=>{if(o.isBone)a.bones.push(o);if(o.isSkinnedMesh){a.skeletons.add(o.skeleton);o.frustumCulled=false;}});}
    if(clips.has(u.kind)){a.clips=clips.get(u.kind);a.mixer=new THREE.AnimationMixer(visual);}
@@ -148,10 +148,16 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
 
   for(const m of a.owned)if(m.emissive){m.emissive.copy(m.userData.baseEmission);if(u.flash>0)m.emissive.set('#fff4bf');m.emissiveIntensity=u.flash>0?.35:m.userData.baseEmissionIntensity;}
   const h=heights[u.kind]||.7,p=project(u.x,u.y,h+.12);a.labelPoint=p;
-  a.el.classList.toggle('enemy',!!u.side);a.el.querySelector('b').textContent=(u.name||'')+(u.side?' · '+window.DeployGame.enemyMovement(u).name:'');a.el.querySelector('em').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.hp-trail').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.unit-shield').textContent=u.shield>0?'⛨ '+Math.ceil(u.shield):'';a.el.querySelector('.hp-forecast').style.display='none';a.el.querySelector('.forecast-copy').textContent='';
+  a.el.dataset.unit=u.id;a.el.classList.toggle('enemy',!!u.side);a.el.querySelector('b').textContent=(u.side?'◆ ':['① ','② ','③ '][game.mains.indexOf(u)]||'')+(u.name||'')+(u.side?' · '+window.DeployGame.enemyMovement(u).name:'');a.el.querySelector('em').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.hp-trail').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.unit-shield').textContent=u.shield>0?'⛨ '+Math.ceil(u.shield):'';a.el.querySelector('.hp-forecast').style.display='none';a.el.querySelector('.forecast-copy').textContent='';
+  const incoming=!u.side&&game.incoming(u),impact=!u.side&&u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact:null;
+  a.el.classList.toggle('in-danger',!!incoming&&incoming.loss>0);a.el.classList.toggle('can-block',!!incoming&&incoming.loss<=0);
+  a.el.querySelector('.danger-copy').textContent=incoming?(incoming.loss>.01?'血 −'+Math.ceil(incoming.loss):'⛨ 可挡')+' · '+incoming.wait.toFixed(1)+'s':'';
+  a.el.querySelector('.hurt-copy').textContent=impact?(impact.hp>0?'−'+Math.ceil(impact.hp)+' HP'+(impact.shield>=1?' · ⛨−'+Math.round(impact.shield):''):'⛨ 挡下'+Math.round(impact.shield)):'';
+  a.el.classList.toggle('relay-open',!!u.side&&game.active(u.relay));
   const trait=u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?'虚弱':'晶甲 '+(u.crystalHits||0)+'/4'):u.trait==='rage'?'蓄怒 '+(u.rage||0)+'/3':u.trait==='regen'?'回生':u.trait==='guard'?'护链':u.trait==='priest'?'共鸣':u.trait==='ambush'?'伏击':'';
-  a.el.querySelector('small').textContent=u.stun>0?'眩晕':u.recovery>0?'反击 '+u.recovery.toFixed(1)+'s':(u.exposedUntil||0)>game.time?'易伤 '+(u.exposedUntil-game.time).toFixed(1)+'s':game.active(u.poison)?'毒 '+u.poison.stacks+'层 · 基础 '+Math.round(u.poison.stacks*game.power)+'/跳':game.active(u.controlTag)?(u.controlTag.kind==='paralysis'?'麻痹':'牵制')+' '+Math.max(0,u.controlTag.until-game.time).toFixed(1)+'s':game.active(u.burn)?'灼烧':u.shield>0?'护盾 '+Math.ceil(u.shield):!u.special&&game.retaliationTarget(u)&&window.DeployGame.distance(u,game.retaliationTarget(u))>game.enemySpec(u).range?'追击 · '+trait:trait;
-  effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#e69b80':'#a6f5de',.72);
+  a.el.querySelector('small').textContent=u.stun>0?'眩晕':u.recovery>0?'反击 '+u.recovery.toFixed(1)+'s':(u.exposedUntil||0)>game.time?'易伤 '+(u.exposedUntil-game.time).toFixed(1)+'s':game.active(u.poison)?'毒 '+u.poison.stacks:game.active(u.controlTag)?(u.controlTag.kind==='paralysis'?'麻痹':'牵制')+' '+Math.max(0,u.controlTag.until-game.time).toFixed(1)+'s':game.active(u.burn)?'灼烧':!u.special&&game.retaliationTarget(u)&&window.DeployGame.distance(u,game.retaliationTarget(u))>game.enemySpec(u).range?'追击 · '+trait:trait;
+  effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#f19882':'#9aefff',.85);
+  if(!u.side&&u.hero!==undefined){const color=incoming?(incoming.loss>0?'#ff566a':'#9be8ff'):'#9aefff';effect(u.id+'ally-inner','ring',u.x,u.y,19,color,.9);beam(u.id+'ally-left',{x:u.x-32,y:u.y-9},{x:u.x-32,y:u.y+9},color,1,.035);beam(u.id+'ally-right',{x:u.x+32,y:u.y-9},{x:u.x+32,y:u.y+9},color,1,.035);}
   if(u.shield>0)effect(u.id+'shield','orb',u.x,u.y,34,'#8cddf1',.12,h*.45);
  }
 
@@ -201,11 +207,6 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    }
    effect(u.id+'casting','ring',u.x,u.y,32,dangerColor,.65+.3*Math.sin(game.time*9),.08);
    beam(u.id+'source',{x:u.x,y:u.y,h:.25},{x:p.x,y:p.y,h:.09},dangerColor,.6,.012);
-   for(const hero of game.mains.filter(h=>h.hp>0&&game.specialContains(p,h))){
-    const a=actors.get(hero.id);if(!a||!p.damage)continue;
-    const damage=game.specialDamage(p),shield=hero.shield*Math.pow(.9,Math.max(0,p.wait-hero.shieldTime)),loss=Math.max(0,damage-shield);
-    a.el.querySelector('.forecast-copy').textContent='预计 '+(shield>0?'盾−'+Math.round(Math.min(shield,damage))+' ':'')+(loss>0?'血−'+Math.round(loss):'可格挡');
-   }
    label(u.id+'impact',p.name+' · '+(p.damage>0?'约'+Math.round(game.specialDamage(p))+'伤 · ':'强化 · ')+Math.max(0,p.wait).toFixed(1)+'s',p.x,p.y+p.r+125,.02,'danger');
   }
   game.fields.forEach((f,i)=>{const heal=f.kind==='healfield';effect('field'+i,'disk',f.x,f.y,f.r,heal?'#93e6ab':'#ff984f',.23);effect('field-edge'+i,'ring',f.x,f.y,f.r,heal?'#c2f8cf':'#ffc77d');label('field-label'+i,(heal?'恢复':'火区')+' '+Math.ceil(f.life)+'s',f.x,f.y,.12,heal?'heal':'gold');});
@@ -219,7 +220,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    // Per-target forecast chips carry the estimate; no duplicate central banner.
   }else {forecastCache=null;forecastKey='';}
   layoutActorLabels();
-  game.effects.forEach((f,i)=>{if(f.kind==='damage'){const alpha=clamp(f.life/f.max,0,1),tone=f.feedbackType==='poison'?'damage-poison':f.feedbackType==='skill'?'damage-skill':'damage-basic';if(f.hpDamage>=1)label('hit'+i,'−'+Math.round(f.hpDamage),f.x,f.y,.85+(1-alpha)*.35,tone,alpha);if(f.shieldDamage>=1)label('shieldhit'+i,'⛨ −'+Math.round(f.shieldDamage),f.x+35,f.y,.65+(1-alpha)*.35,'damage-shield',alpha);return;}if(f.kind==='text'&&/^−[0-9]/.test(f.text))return;if(dangerActive&&['text','line'].includes(f.kind))return;const a=clamp(f.life/f.max,0,1)*(dangerActive?.3:1);if(f.kind==='text')label('fx'+i,f.text,f.x,f.y,.9+(1-a)*.3,'damage',a);else if(f.kind==='line')beam('fx'+i,{x:f.x,y:f.y,h:.3},{x:f.tx,y:f.ty,h:.3},f.side?'#ffc4ac':'#edffcc',a,.015);else{effect('fx'+i,'ring',f.x,f.y,f.r*(1.3-a*.3),f.kind==='enemy-impact'?'#ff795f':'#ffe4a7',a,.085);if(f.text)label('fxlabel'+i,f.text,f.x,f.y,.65,'gold',a);}});
+  game.effects.forEach((f,i)=>{if(f.kind==='damage'){if(f.side===0&&game.mains.some(h=>h.id===f.targetId))return;const alpha=clamp(f.life/f.max,0,1),tone=f.feedbackType==='poison'?'damage-poison':f.feedbackType==='skill'?'damage-skill':'damage-basic';if(f.hpDamage>=1)label('hit'+i,'−'+Math.round(f.hpDamage),f.x,f.y,.85+(1-alpha)*.35,tone,alpha);if(f.shieldDamage>=1)label('shieldhit'+i,'⛨ −'+Math.round(f.shieldDamage),f.x+35,f.y,.65+(1-alpha)*.35,'damage-shield',alpha);return;}if(f.kind==='text'&&(/^−[0-9]/.test(f.text)||f.text.startsWith('完整格挡')))return;if(dangerActive&&['text','line'].includes(f.kind))return;const a=clamp(f.life/f.max,0,1)*(dangerActive?.3:1);if(f.kind==='text')label('fx'+i,f.text,f.x,f.y,.9+(1-a)*.3,'damage',a);else if(f.kind==='line')beam('fx'+i,{x:f.x,y:f.y,h:.3},{x:f.tx,y:f.ty,h:.3},f.side?'#ffc4ac':'#edffcc',a,.015);else{effect('fx'+i,'ring',f.x,f.y,f.r*(1.3-a*.3),f.kind==='enemy-impact'?'#ff795f':'#ffe4a7',a,.085);if(f.text&&f.kind!=='enemy-impact')label('fxlabel'+i,f.text,f.x,f.y,.65,'gold',a);}});
   if(mode==='capture'){for(const u of game.units.filter(u=>u.side&&u.hp>0&&u.capturable)){effect(u.id+'capture','ring',u.x,u.y,35,'#ffe3a2');label(u.id+'capturetext',u.hp/u.max<=.5?Math.round(game.capturePreview(u.id).probability*100)+'%':'需削弱',u.x,u.y,(heights[u.kind]||.7)+.3,'gold');}}
   else if(selected>=0&&hover&&['battle','setup'].includes(game.phase)){
    const setup=game.phase==='setup',c=window.DeployGame.CARDS[game.hand[selected]],valid=setup?game.valid(aim.x,aim.y,'home'):preview?.valid,col=valid?'#8fffe1':'#a09aae';

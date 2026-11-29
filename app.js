@@ -102,32 +102,19 @@ function place(){
  }
  ui();
 }
-function threatened(u){
- if(!u||u.hp<=0)return false;
- return game.units.some(enemy=>{const p=enemy.hp>0&&enemy.side&&enemy.special;if(!p||p.kind==='chant')return false;
-  if(p.kind!=='charge')return Math.hypot(u.x-p.x,u.y-p.y)<=p.r+18;
-  const dx=p.x-p.from.x,dy=p.y-p.from.y,t=Math.max(0,Math.min(1,((u.x-p.from.x)*dx+(u.y-p.from.y)*dy)/(dx*dx+dy*dy||1)));
-  return Math.hypot(u.x-p.from.x-dx*t,u.y-p.from.y-dy*t)<=p.r+18;
- });
-}
-function canBlockWarning(u){
- if(!u||u.hp<=0)return false;
- const p=game.units.find(e=>e.hp>0&&e.side&&e.special?.damage>0&&game.specialContains(e.special,u))?.special;
- if(!p)return false;
- const predicted=u.shield*Math.pow(.9,Math.max(0,p.wait-u.shieldTime));
- return predicted>=p.damage*(game.activeHeroes.length===2?.85:1);
-}
+function threatened(u){return !!game.incoming(u,18);}
+function canBlockWarning(u){const danger=game.incoming(u);return !!danger&&danger.loss<=.01;}
 function partyUI(){
  if(dodgeDrag?.portrait)return;
- const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>Math.ceil(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)).join());
+ const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>Math.ceil(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)+':'+Math.ceil(game.incoming(u)?.loss||0)+':'+(u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact.at:'')).join());
  if($('party').dataset.key===key)return;$('party').dataset.key=key;
  $('party').innerHTML=HEROES.map((h,i)=>{
   const u=game.mains.find(u=>u.hero===i),dead=u&&u.hp<=0;
   const state=!game.activeHeroes.includes(i)?'候补 · 战前可换':game.phase==='setup'?(Math.ceil(game.journeyHP(i))+' / '+game.journeyMax(i)+(game.wounds[i]?' · 带伤':'')+' · 4招'):dead?'倒下 · 留下残响':u?Math.ceil(u.hp)+' / '+u.max+(u.shield>0?' · '+(game.wardInfo(u)?'援盾 ':'盾 ')+Math.ceil(u.shield)+(u.shieldTime>0?' · '+Math.ceil(u.shieldTime)+'s后衰减':' · 衰减中'):'')+(u.busy?' · 施法中':u.stun>0?' · 被控制':''):'';
   if(!game.activeHeroes.includes(i))return '';
-  const danger=game.phase==='battle'&&threatened(u),guarded=danger&&canBlockWarning(u);
+  const danger=game.phase==='battle'&&threatened(u),guarded=danger&&canBlockWarning(u),incoming=game.incoming(u),impact=u?.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact:null;
   const evade=u&&!dead?(danger?game.escapePreview(u.id):game.dodgePreview(u.id,u.x+20,u.y)):null;const ready=evade?.valid;
-  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'</span><span class="hero-copy"><b>'+h.name+'</b><small>'+state+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?'危险 · ':'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
+  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+h.name+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+state+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
  }).join('');
 }
 function ui(){

@@ -2,6 +2,7 @@
 'use strict';
 const LANES = [155, 345];
 const ENEMY_CADENCE={basic:3.2,bossBasic:4,openingBasic:1.6,openingBossBasic:2.2,tellGap:5,telegraphsPerBasic:4};
+const PLAYER_BASIC_INTERVAL=1.8;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Legacy spell IDs are preserved for saved-build compatibility; displayed names and mechanics are current.
 const CARDS = {
@@ -146,7 +147,15 @@ const ENEMY_INFO={raider:'近战消耗：保护脆弱后排。',brute:'中距蓄
 Object.values(CARDS).forEach(c=>{c.tags=[];if(c.poison||c.harvest)c.tags.push('孢毒');if(c.shieldStrike)c.tags.push('护甲转伤');if(c.single)c.tags.push('单体');if(c.burn)c.tags.push('点燃');if(c.stun)c.tags.push('打断');if(c.type==='dash')c.tags.push('位移');if(c.centerDamage)c.tags.push('单体爆发');if(c.type==='firefield'||c.type==='blast'&&!c.centerDamage&&!c.single)c.tags.push('范围压制');if(c.type==='shield'||c.type==='lure'||c.shield)c.tags.push('保护');if(c.type==='heal'||c.type==='healfield'||c.heal)c.tags.push('治疗');if(c.spread||c.pull||c.push||c.control||c.allySetupBonus)c.tags.push('协作');if(c.type==='pack')c.tags.push('召唤');});
 
 // Shared vocabulary describes actual mechanics, not prescribed skill combinations.
+// Shift the output budget toward committed cards; energy, healing and shield conversion stay unchanged.
+for(const c of Object.values(CARDS)){
+ const old=c.damage,center=c.centerDamage;if(c.allySetupBonus)c.allySetupBonus=Math.round(c.allySetupBonus*1.4);
+ if(old>0){c.damage=Math.round(old*1.4);c.desc=c.desc.replace(new RegExp('(?<![0-9.])'+old+'(?![0-9.])','g'),String(c.damage));}
+ if(center){c.centerDamage=Math.round(center*1.4);c.desc=c.desc.replace(String(center),String(c.centerDamage));}
+}
+CARDS.rush.desc='自身跃迁 · 落点伤害 '+CARDS.rush.damage+' / 护盾 '+CARDS.rush.shield;
 const MECHANICS={
+ relay:{name:'同伴追击',text:'施加中毒、麻痹或牵制时留下6秒追击机会。另一只主力首次直接伤害技能命中，追加本招基础伤害50%（至少16）；按残响及遗物效力缩放，不消耗毒层或减速。每次施加、每个目标只可兑现一次，再次施加刷新而不叠存。与技能专属异常增伤取较高值，不重复加算。普攻和持续跳伤不兑现。'},
  poison:{name:'中毒',text:'无层数上限。每2秒造成当前层数的伤害，随后减1层；叠毒不重置计时，不同来源共同累加。普攻和普通技能不消耗毒层。残响施毒层数按效力折算并向下取整，至少1层。'},
  paralysis:{name:'麻痹',text:'移动速度降低35%，持续时间见技能。不叠加；再次施加会覆盖来源和剩余时长。与牵制共用一个减速状态，二者互相覆盖，不叠加减速。麻痹本身不停止攻击或施法；短暂无法行动由技能另列的眩晕提供。'},
  control:{name:'牵制',text:'移动速度降低35%，不叠加。持续时间见技能；再次施加覆盖来源和剩余时长。与麻痹互相覆盖。单独的牵制不打断施法。'},
@@ -162,7 +171,7 @@ const MECHANICS={
  summon:{name:'召唤',text:'生成两只自动战斗的风速狗，存在10秒，全队最多4只。它们不计入上场主力，也不延迟全主力倒下的失败判定。'}
 };
 Object.entries(CARDS).forEach(([id,c])=>{
- const keys=[],notes=[];c.controlKind=c.control?(c.requires==='lightning'?'paralysis':'control'):null;
+ const keys=[],notes=[];if(c.poison||c.control||c.damage){keys.push('relay');notes.push(c.poison||c.control?'施加状态后留下6秒同伴追击机会。':'可兑现同伴追击：基础伤害+50%（至少16），不消耗毒层。');}c.controlKind=c.control?(c.requires==='lightning'?'paralysis':'control'):null;
  if(c.poison){keys.push('poison');notes.push('施加中毒'+c.poison+'层；无上限，不重置结算计时。');}
  if(c.doubleShield)notes.push('先按命中时已有护盾额外增加100%，再加本招护盾；残响按效力缩减增加量。');
  if(c.expose)notes.push('中心目标易伤4秒：受到直接伤害提高25%，不叠层，不提高中毒或灼烧。');
@@ -181,9 +190,9 @@ Object.entries(CARDS).forEach(([id,c])=>{
  if(c.damage){keys.push('poison','breach');if(!c.harvest)notes.push('直接命中可消费同伴破绽，不会消耗毒层。');}
  c.mechanisms=[...new Set(keys)];c.ruleNotes=notes.join(' ');
 });
-CARDS.thunderwave.desc='单体12伤害 · 眩晕0.4秒 · 麻痹4秒（移动减速35%）';
-CARDS.electroball.desc='单体46伤害 · 异常增伤+24（要求同伴施加的异常）';
-CARDS.hex.desc='单体60伤害 · 异常增伤+42（要求同伴施加的异常）';
+CARDS.thunderwave.desc='单体'+CARDS.thunderwave.damage+'伤害 · 眩晕0.4秒 · 麻痹4秒（移动减速35%）';
+CARDS.electroball.desc='单体'+CARDS.electroball.damage+'伤害 · 异常增伤+'+CARDS.electroball.allySetupBonus+'（要求同伴施加的异常）';
+CARDS.hex.desc='单体'+CARDS.hex.damage+'伤害 · 异常增伤+'+CARDS.hex.allySetupBonus+'（要求同伴施加的异常）';
 
 function validBuild(b){return !!b&&b.version===1&&Array.isArray(b.activeHeroes)&&[2,3].includes(b.activeHeroes.length)&&new Set(b.activeHeroes).size===b.activeHeroes.length&&b.activeHeroes.every(i=>Number.isInteger(i)&&!!HEROES[i])&&Array.isArray(b.loadouts)&&[3,5,HEROES.length].includes(b.loadouts.length)&&b.loadouts.every((ids,i)=>Array.isArray(ids)&&ids.length===4&&new Set(ids).size===4&&ids.every(id=>canLearn(i,id)||retiredSkills.includes(id)));}
 class Game {
@@ -314,6 +323,7 @@ class Game {
   for(const u of this.casters(this.hand[slot]).units){
    if(u.busy||u.stun>0)continue;
    for(const t of this.units.filter(t=>t.side&&t.hp>0)){
+    if(c.damage&&this.relayMark(t,u.id)&&this.preview(slot,t.x,t.y,u.id).valid)return {text:'✦ 同伴追击',casterId:u.id,targetId:t.id};
     if(c.allySetupBonus&&this.setupMark(t,u.id)&&this.preview(slot,t.x,t.y,u.id).valid)return {text:'接同伴标记',casterId:u.id,targetId:t.id};
     if((c.harvest||c.poisonGrow||c.poisonBurst)&&this.active(t.poison)&&this.preview(slot,t.x,t.y,u.id).valid)return {text:c.harvest?'收割毒层':c.poisonGrow?'增殖毒层':'催发毒伤',casterId:u.id,targetId:t.id};
     const mark=c.spread?this.active(t.burn)&&t.burn:c.type==='firefield'?this.active(t.controlTag)&&t.controlTag:c.damage?this.active(t.breach)&&t.breach:null;
@@ -398,12 +408,22 @@ class Game {
   this.coopEvents.push(event);if(this.coopEvents.length>8)this.coopEvents.shift();
   this.effects.push({kind:'coop',x:target.x,y:target.y,r:40,text:ids.length===3?'三兽合击':kind,life:1.4,max:1.4});
  }
- applyPoison(u,p){if(u.hp<=0)return;const old=this.active(u.poison)?u.poison:null,amount=Math.max(1,Math.floor((CARDS[p.card]?.poison||3)*p.potency));u.poison={sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??this.time+2};}
+ applyPoison(u,p){if(u.hp<=0)return;this.markRelay(u,p);const old=this.active(u.poison)?u.poison:null,amount=Math.max(1,Math.floor((CARDS[p.card]?.poison||3)*p.potency));u.poison={sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??this.time+2};}
 
+ markRelay(u,p){if(u.hp>0&&u.kind!=='seal')u.relay={sourceId:p.casterId,token:p.id,strength:p.potency,until:this.time+6};}
+ relayMark(u,casterId){return this.active(u.relay)&&u.relay.sourceId!==casterId?u.relay:null;}
  setupMark(u,casterId){return [u.poison,u.controlTag].find(m=>this.active(m)&&m.sourceId!==casterId);}
  skillHit(u,base,p,source){
-  const poison=u.poison,c=CARDS[p.card],setup=c?.allySetupBonus&&this.setupMark(u,p.casterId);
-  if(u.hp>0&&setup){const extra=c.allySetupBonus*Math.min(setup.strength??1,p.potency)*this.power;this.stats.coopDamage+=Math.max(0,Math.min(u.hp,base+extra)-Math.min(u.hp,base));base+=extra;this.cooperate('异兽协攻',u,[setup.sourceId,p.casterId],p.id+':setup:'+u.id);this.effects.push({kind:'text',text:'协攻 +'+Math.round(extra),x:u.x,y:u.y-30,life:1,max:1});}
+  const poison=u.poison,c=CARDS[p.card],setup=c?.allySetupBonus&&this.setupMark(u,p.casterId),relay=c?.damage>0&&this.relayMark(u,p.casterId);
+  if(u.hp>0&&(setup||relay)){
+   const setupExtra=setup?c.allySetupBonus*Math.min(setup.strength??1,p.potency)*this.power:0;
+   const baseDamage=c.centerDamage&&p.primaryTargetId===u.id?c.centerDamage:c.damage;
+   const relayExtra=relay?Math.max(16,baseDamage*.5)*Math.min(relay.strength,p.potency)*this.power:0;
+   const extra=Math.max(setupExtra,relayExtra),mark=relay||setup;
+   if(relay)u.relay=null;
+   this.stats.coopDamage+=Math.max(0,Math.min(u.hp,base+extra)-Math.min(u.hp,base));base+=extra;
+   this.cooperate(setupExtra>=relayExtra?'异兽协攻':'同伴追击',u,[mark.sourceId,p.casterId],p.id+':setup:'+u.id);
+  }
   if(u.hp>0&&this.active(poison)&&poison.stacks>0&&poison.lastProc!==p.id&&c?.harvest){
    const stacks=poison.stacks,extra=stacks*2*p.potency*this.power;
    poison.lastProc=p.id;poison.stacks-=stacks;if(!poison.stacks)u.poison=null;this.stats.coopDamage+=poison.sourceId!==p.casterId?Math.max(0,Math.min(u.hp,base+extra)-Math.min(u.hp,base)):0;
@@ -424,6 +444,7 @@ class Game {
  coopPreview(c,caster,point,potency){
   const targets=this.skillTargets(c,point),links=[];
   let highlighted=[],notes=[];
+  if(c.damage){const marked=targets.filter(u=>this.relayMark(u,caster.id));highlighted.push(...marked);if(marked.length)notes.push('同伴追击：本招基础伤害+50%（至少16），每个机会只兑现一次');}
   if(c.centerRadius){const center=this.meteorTarget(c,point);if(center)highlighted.push(center);notes.push(center?'中心重击 '+center.name+' '+Math.round(c.centerDamage*potency*this.power)+'；其他目标溅射 '+Math.round(c.damage*potency*this.power):'中心35范围内无目标，仅造成外围溅射；命中时重判');}
   if(c.harvest||c.poisonGrow||c.poisonBurst){const poisoned=targets.filter(u=>this.active(u.poison));highlighted.push(...poisoned);notes.push(c.harvest?'消耗全部毒层，每层追加2伤害':c.poisonGrow?'现有毒层增加50%，不重置结算计时':'立即结算当前毒伤，不消耗层数');}
   if(c.allySetupBonus){const marked=targets.filter(u=>this.setupMark(u,caster.id));highlighted.push(...marked);notes.push(marked.length?'可接同伴标记，追加至多 '+Math.round(c.allySetupBonus*potency*this.power)+' 伤害；命中时重判':'需要同伴的孢毒或牵制；自己的标记不追加协攻伤害');}
@@ -495,6 +516,7 @@ class Game {
   const row=!u.side&&u.hero!==undefined?this.battleLedger?.heroes.find(r=>r.hero===u.hero):null;
   if(row){row.damage+=done;row.absorbed+=absorbed;if(done>0){const event={time:this.waveTime,target:u.name,source:source?.name||'持续效果',move:source?.moveName||'普通攻击',damage:done,dead:u.hp<=0};this.battleLedger.hits.push(event);if(event.dead)this.battleLedger.deaths.push(event);if(this.battleLedger.hits.length>12)this.battleLedger.hits.shift();}}
 
+  if(!u.side&&u.hero!==undefined&&(done>0||absorbed>=1)){const old=u.lastImpact,merge=old&&this.time-(old.startedAt??old.at)<=.4;u.lastImpact={hp:(merge?old.hp:0)+done,shield:(merge?old.shield:0)+absorbed,startedAt:merge?(old.startedAt??old.at):this.time,at:this.time};}
   if(done>=1||absorbed>=1)this.effects.push({kind:'damage',targetId:u.id,x:u.x,y:u.y,hpDamage:done,shieldDamage:absorbed,feedbackType:source?.feedbackType||'basic',side:u.side,life:.9,max:.9});
   if(n>=1)this.effects.push({kind:'text',x:u.x,y:u.y,text:'−'+Math.ceil(n),life:.6,max:.6});
   if(source)this.effects.push({kind:'line',x:source.x,y:source.y,tx:u.x,ty:u.y,side:source.side,life:.16,max:.16});
@@ -502,7 +524,7 @@ class Game {
   else if(this.mains.length>0&&this.mains.every(h=>h.hp<=0))this.finish(false,'上场主力全部倒下。');
   else if(this.seal&&this.seal.hp<=0)this.finish(true,'裂隙封印已被摧毁。');
  }
- displace(u,x,y){if(!this.valid(x,y))return;u.x=x;u.y=y;u.lane=y<250?0:1;u.hold=2.5;}
+ displace(u,x,y){if(!this.valid(x,y))return;u.x=x;u.y=y;u.lane=y<250?0:1;u.hold=2.5;u.manualPosition=true;u.autoPoint=null;}
  shiftPoint(u,source,amount){
   if(u.kind==='seal')return {x:u.x,y:u.y};const d=distance(u,source);if(d<.001)return {x:u.x,y:u.y};
   const sign=Math.sign(amount),length=amount<0?Math.min(-amount,d):amount;
@@ -523,11 +545,11 @@ class Game {
    if(c.shieldBash&&caster)armorExtra=caster.shield*.5*s*this.power;
    if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=Math.floor(u.poison.stacks*.5*s);else this.hit(u,u.poison.stacks*s*this.power,{...source,feedbackType:'skill'});}continue;}
    const extra=c.detonate&&burn?c.detonate*s*this.power:0;
-   if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,p,source);
+   if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
    if(c.expose&&u===center&&u.hp>0)u.exposedUntil=Math.max(u.exposedUntil||0,this.time+c.expose*s);
    if(c.stun)u.stun=Math.max(u.stun,c.stun*s);if(c.push)this.push(u,source,c.push*s);
-   if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal')u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};
+   if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal'){u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};this.markRelay(u,p);}
    if(c.poison)this.applyPoison(u,p);
    if(c.burn)this.applyBurn(u,{sourceId:p.casterId,token:p.id,dps:c.burn*s*this.power});
    if(c.spread&&burn&&u.hp>0)burning.push({u,burn});
@@ -644,6 +666,12 @@ class Game {
   if(this.wave===2)return this.seal;
   return null;
  }
+ incoming(u,padding=0){
+  if(!u||u.hp<=0)return null;
+  const p=this.units.find(e=>e.hp>0&&e.side&&e.special?.damage>0&&this.specialContains({...e.special,r:e.special.r+padding},u))?.special;
+  if(!p)return null;const damage=this.specialDamage(p),shield=u.shield*Math.pow(.9,Math.max(0,p.wait-u.shieldTime));
+  return {id:p.id,wait:p.wait,damage,shield:Math.min(shield,damage),loss:Math.max(0,damage-shield)};
+ }
  enemyMove(u,t,dt){
   if(!t)return;const m=enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
   if(u.special||u.stun>0||u.recovery>0||u.hold||u.busy)return;
@@ -675,6 +703,31 @@ class Game {
   if(point){if(this.arena==='clearing'){point.x=Math.max(110,Math.min(900,point.x));point.y=Math.max(60,Math.min(440,point.y));}if(this.valid(point.x,point.y))this.move(u,point,dt);}
  }
 
+ // Automatic approach reserves distinct stopping points. Explicit orders use move directly.
+ playerMove(u,t,dt,safe=false){
+  if((u.hold&&!safe)||u.busy||u.stun>0||!u.speed)return;
+  if(this.arena!=='clearing'||u.hero===undefined){if(distance(u,t)>(t.objective?35:u.range+12))this.move(u,t,dt);return;}
+  // Stop autonomous walking during a tell; never move someone out of a locked hit for free.
+  if(this.units.some(e=>e.hp>0&&e.side&&e.special?.damage>0))return;
+  const peers=this.mains.filter(h=>h!==u&&h.hp>0),radius=t.objective?Math.min(42,(t.r||88)-10):u.range+4;
+  const inRange=distance(u,t)<=(t.objective?radius+4:u.range+12);
+  if(u.manualPosition&&inRange)return;if(!inRange)u.manualPosition=false;
+  const crowded=peers.some(h=>distance(u,h)<72);
+  if(distance(u,t)<=(t.objective?radius+4:u.range+12)&&!crowded){u.autoPoint=null;return;}
+  const cached=u.autoPoint;
+  if(!cached||cached.targetId!==t.id||distance(cached.target,t)>18||distance(cached,t)>(t.objective?radius+4:u.range+8)||peers.some(h=>distance(cached,h)<60)){
+   let best=null;const angle=Math.atan2(u.y-t.y,u.x-t.x),slot=this.mains.indexOf(u);
+   for(let i=0;i<32;i++){
+    const turn=i===0?0:Math.ceil(i/2)*(i%2?1:-1)*Math.PI/16,theta=angle+turn,p={x:t.x+Math.cos(theta)*radius,y:t.y+Math.sin(theta)*radius};
+    if(!this.valid(p.x,p.y)||p.x<110||p.x>900||p.y<60||p.y>440)continue;
+    const separation=peers.reduce((n,h)=>n+Math.max(0,82-distance(p,h))*5+(h.autoPoint&&h.autoPoint.targetId===t.id?Math.max(0,82-distance(p,h.autoPoint))*3:0),0);
+    const score=distance(u,p)+separation+Math.abs(turn)*2+(slot%2?-.01:.01)*p.y;
+    if(!best||score<best.score)best={...p,score};
+   }
+   u.autoPoint=best?{x:best.x,y:best.y,targetId:t.id,target:{x:t.x,y:t.y}}:null;
+  }
+  if(u.autoPoint&&distance(u,u.autoPoint)>3)this.move(u,u.autoPoint,dt);else if(!u.autoPoint&&!inRange)this.move(u,t,dt);
+ }
  move(u,t,dt){
   if(!u.speed)return;let tx=t.x,ty=t.y;
   const crossing=(u.x<=430&&tx>430)||(u.x>=570&&tx<570)||(u.x>430&&u.x<570);
@@ -810,12 +863,12 @@ class Game {
    if(u.busy||!u.atk)continue;
    u.attack-=dt;const t=this.target(u);if(!t)continue;
    const cleanup=!u.side&&u.hero!==undefined&&this.wave>0&&!this.schedule.length&&!this.units.some(e=>e.side&&e.hp>0&&e.kind!=='seal');
-   if(cleanup&&distance(u,t)>(t.objective?35:u.range+12)){this.move(u,t,dt*2);continue;}
+   if(cleanup){this.playerMove(u,t,dt*2,true);if(t.objective||distance(u,t)>u.range+12)continue;}
    if(u.side&&u.specialCooldown<=0&&this.enemySpecial(u,t,true))continue;
-   if(t.objective){if(u.side)this.enemyMove(u,t,dt);else if(!u.hold&&distance(u,t)>35)this.move(u,t,dt);continue;}
-   if(u.side){this.enemyMove(u,t,dt);}
-   if(distance(u,t)>u.range+12){if(!u.side&&!u.hold)this.move(u,t,dt);}
-   else if(u.attack<=0){if(u.side){if(!(u.basicCredits>0)||this.units.some(e=>e.hp>0&&e.side&&e.special))continue;u.basicCredits--;this.stats.enemyBasics=(this.stats.enemyBasics||0)+1;}u.attack=u.side?(u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic):1.25;this.hit(t,u.atk,{...u,direct:true,hitToken:'a'+(++this.serial)});}
+   if(t.objective){if(u.side)this.enemyMove(u,t,dt);else this.playerMove(u,t,dt);continue;}
+   if(u.side){this.enemyMove(u,t,dt);}else if(!cleanup)this.playerMove(u,t,dt);
+   if(distance(u,t)>u.range+12)continue;
+   else if(u.attack<=0){if(u.side){if(!(u.basicCredits>0)||this.units.some(e=>e.hp>0&&e.side&&e.special))continue;u.basicCredits--;this.stats.enemyBasics=(this.stats.enemyBasics||0)+1;}u.attack=u.side?(u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic):(u.hero!==undefined?PLAYER_BASIC_INTERVAL:1.25);this.hit(t,u.atk,{...u,direct:true,hitToken:'a'+(++this.serial)});}
   }
   this.units=this.units.filter(u=>u.hp>0);
   if(this.phase!=='battle')return;
@@ -829,6 +882,6 @@ class Game {
   else if(this.wave===0&&!this.schedule.length&&!this.units.some(u=>u.side))this.finish(true,'溪口守住了。');
  }
 }
-const api={enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,MISSIONS,LANES,distance};
+const api={PLAYER_BASIC_INTERVAL,enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,MISSIONS,LANES,distance};
 if(typeof module!=='undefined')module.exports=api;else window.DeployGame=api;
 })();
