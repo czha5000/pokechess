@@ -37,7 +37,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  const draco=new DRACOLoader().setDecoderPath(new URL('./vendor/three-r180/draco/',import.meta.url).href);
  const loader=new GLTFLoader().setDRACOLoader(draco),clips=new Map(),rigged=new Set();let loaded=0;
  const modelLoad=Promise.all(['fox','turtle','sprout','boss','pikachu','gengar',...Object.keys(extraModels)].map(async kind=>{
-  const url=kind==='sprout'?new URL('./assets/pokemon-v6/bulbasaur.glb',import.meta.url):new URL('./assets/pokemon-v6/'+animationModels[kind]+'.glb',import.meta.url);
+  const url=kind==='sprout'?new URL('./assets/pokemon-v6/bulbasaur.glb',import.meta.url):new URL('./assets/'+(['fox','brute'].includes(kind)?'pokemon-v7':'pokemon-v6')+'/'+animationModels[kind]+'.glb',import.meta.url);
   const gltf=await loader.loadAsync(url.href);if(disposed)return;
   const source=gltf.scene,bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
   const normalized=new THREE.Group(),offset=new THREE.Group();offset.position.set(-center.x,-bounds.min.y,-center.z);offset.add(source);normalized.add(offset);normalized.scale.setScalar(heights[kind]/size.y);
@@ -61,7 +61,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  }
  function beam(key,a,b,c,opacity=.7,width=.014){const from=world(a.x,a.y,a.h??.055),to=world(b.x,b.y,b.h??.055),d=to.clone().sub(from);const o=effect(key,'beam',0,0,1,c,opacity);o.position.copy(from).add(to).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());o.scale.set(width,Math.max(.001,d.length()),width);}
  function project(x,y,h=0){const p=world(x,y,h).project(camera);return {x:(p.x+1)/2*viewW,y:(1-p.y)/2*viewH,visible:p.z>-1&&p.z<1};}
- function label(key,text,x,y,h=.7,tone='neutral',opacity=1){let el=labels.get(key);if(!el){el=document.createElement('div');el.className='world-float';labelsRoot.append(el);labels.set(key,el);}el.seen=true;el.hidden=false;el.className='world-float '+(tone==='danger'?'world-threat':tone);if(el.textContent!==text)el.textContent=text;const p=project(x,y,h);el.style.transform=`translate(${p.x}px,${Math.max(30,p.y)}px) translate(-50%,-100%)`;el.style.opacity=opacity;}
+ function label(key,text,x,y,h=.7,tone='neutral',opacity=1){let el=labels.get(key);if(!el){el=document.createElement('div');el.className='world-float';labelsRoot.append(el);labels.set(key,el);}el.seen=true;el.hidden=false;el.className='world-float '+(tone==='danger'?'world-threat':tone);if(el.textContent!==text)el.textContent=text;const p=project(x,y,h);el.style.transform=`translate(${p.x}px,${clamp(p.y,30,viewH-6)}px) translate(-50%,-100%)`;el.style.opacity=opacity;}
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),pickTargets=[];
  function prepareRay(clientX,clientY){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1),camera);}
  function picked(clientX,clientY){prepareRay(clientX,clientY);return ray.intersectObjects(pickTargets,false)[0]?.object.userData.unit;}
@@ -107,8 +107,8 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    else a.special=null;
    if(u.special||u.recovery>0||u.stun>0){a.lastAttack=u.attack;return;}
   }
-  if(a.kind!=='boss'&&u.side&&u.special){a.enemyRelease=game.time+u.special.wait;a.enemyAction=u.kind==='archer'?'001fight_d':'001fight_b';pose(a,a.enemyAction,.65*clamp(1-u.special.wait/u.special.wind,0,1));a.lastAttack=u.attack;return;}
-  if(a.enemyRelease!==undefined&&game.time>=a.enemyRelease&&game.time-a.enemyRelease<.4){pose(a,a.enemyAction,.75+(game.time-a.enemyRelease)/.4);a.lastAttack=u.attack;return;}
+  if(a.kind!=='boss'&&u.side&&u.special){a.enemyRelease=game.time+u.special.wait;a.enemyAction=u.kind==='archer'?'001fight_d':'001fight_b';a.enemyFollowStart=u.special.kind==='charge'?1.1:.65;const anticipation=u.special.kind==='charge'&&u.special.wait<.28?.65+.45*clamp(1-u.special.wait/.28,0,1):.65*Math.min(1,clamp(1-u.special.wait/u.special.wind,0,1)/.45);pose(a,a.enemyAction,anticipation);a.lastAttack=u.attack;return;}
+  if(a.enemyRelease!==undefined&&game.time>=a.enemyRelease&&game.time-a.enemyRelease<.4){pose(a,a.enemyAction,(a.enemyFollowStart||.65)+(1.75-(a.enemyFollowStart||.65))*(game.time-a.enemyRelease)/.4);a.lastAttack=u.attack;return;}
   const cast=game.pending.find(p=>p.casterId===u.id&&p.stage==='windup');
   if(cast){a.cast={id:cast.id,release:game.time+cast.wait,point:{x:cast.x,y:cast.y}};const c=window.DeployGame.CARDS[cast.card];pose(a,'001fight_d',1.05*clamp(1-cast.wait/c.wind,0,1));}
   else if(a.cast&&game.time-a.cast.release<.45&&(a.cast.released||game.pending.some(p=>p.id===a.cast.id&&p.stage==='flight'))){a.cast.released=true;pose(a,'001fight_d',1.05+Math.max(0,game.time-a.cast.release)/.45*(2.625-1.05));}
@@ -141,7 +141,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   // Never call Game.target here: it records lure statistics. Facing is read-only.
   const target=facingTarget(u,game);const dx=target?target.x-u.x:u.side?-1:1,dz=target?target.y-u.y:0;
   const cast=game.pending.find(p=>p.casterId===u.id&&p.stage==='windup'),moving=Math.hypot(u.x-a.x,u.y-a.y)>.04;
-  a.root.rotation.y=u.special&&Math.hypot(u.special.x-u.x,u.special.y-u.y)>.1?Math.atan2(u.special.x-u.x,u.special.y-u.y):cast?Math.atan2(cast.x-u.x,cast.y-u.y):moving?Math.atan2(u.x-a.x,u.y-a.y):Math.atan2(dx,dz);a.visual.position.y=0;
+  const heading=u.special&&Math.hypot(u.special.x-u.x,u.special.y-u.y)>.1?Math.atan2(u.special.x-u.x,u.special.y-u.y):cast?Math.atan2(cast.x-u.x,cast.y-u.y):moving?Math.atan2(u.x-a.x,u.y-a.y):Math.atan2(dx,dz);const turnDt=Math.max(0,game.time-a.gameTime);if(a.headingReady){const gap=Math.atan2(Math.sin(heading-a.root.rotation.y),Math.cos(heading-a.root.rotation.y));a.root.rotation.y+=clamp(gap,-8*turnDt,8*turnDt);}else{a.root.rotation.y=heading;a.headingReady=true;}a.visual.position.y=0;
   a.renderDelta=frameDelta;animate(a,u,game,target);
   // Keep the lowest point of the walking pose on the same plane as its contact shadow.
   if(a.kind==='sprout'&&a.state==='001walk'){a.root.updateMatrixWorld(true);for(const skeleton of a.skeletons||[])skeleton.update();const bounds=new THREE.Box3().setFromObject(a.visual,true);if(Number.isFinite(bounds.min.y))a.visual.position.y-=bounds.min.y-a.root.position.y;}
@@ -199,7 +199,14 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
     for(const sign of [-1,1])beam(u.id+'edge'+sign,{x:p.from.x+nx*sign,y:p.from.y+ny*sign},{x:p.x+nx*sign,y:p.y+ny*sign},'#ff2346',1,.025);
     effect(u.id+'start-edge','ring',p.from.x,p.from.y,p.r,'#ff2346',1,.07);
    }
-   label(u.id+'impact',(p.kind==='chant'?'强化 ':p.kind==='charge'?'冲锋 ':'')+Math.max(0,p.wait).toFixed(1)+'s',p.x,p.y+p.r+20,.08,'danger');
+   effect(u.id+'casting','ring',u.x,u.y,32,dangerColor,.65+.3*Math.sin(game.time*9),.08);
+   beam(u.id+'source',{x:u.x,y:u.y,h:.25},{x:p.x,y:p.y,h:.09},dangerColor,.6,.012);
+   for(const hero of game.mains.filter(h=>h.hp>0&&game.specialContains(p,h))){
+    const a=actors.get(hero.id);if(!a||!p.damage)continue;
+    const damage=game.specialDamage(p),shield=hero.shield*Math.pow(.9,Math.max(0,p.wait-hero.shieldTime)),loss=Math.max(0,damage-shield);
+    a.el.querySelector('.forecast-copy').textContent='预计 '+(shield>0?'盾−'+Math.round(Math.min(shield,damage))+' ':'')+(loss>0?'血−'+Math.round(loss):'可格挡');
+   }
+   label(u.id+'impact',p.name+' · '+(p.damage>0?'约'+Math.round(game.specialDamage(p))+'伤 · ':'强化 · ')+Math.max(0,p.wait).toFixed(1)+'s',p.x,p.y+p.r+125,.02,'danger');
   }
   game.fields.forEach((f,i)=>{const heal=f.kind==='healfield';effect('field'+i,'disk',f.x,f.y,f.r,heal?'#93e6ab':'#ff984f',.23);effect('field-edge'+i,'ring',f.x,f.y,f.r,heal?'#c2f8cf':'#ffc77d');label('field-label'+i,(heal?'恢复':'火区')+' '+Math.ceil(f.life)+'s',f.x,f.y,.12,heal?'heal':'gold');});
   function route(key,path){if(!path)return;for(let i=1;i<path.length;i++)beam(key+i,path[i-1],path[i],'#c3f4ff',.8,.012);const end=path[path.length-1];if(end){effect(key+'end','ring',end.x,end.y,17,'#c3f4ff');label(key+'text','施法位置',end.x,end.y,.12);}}

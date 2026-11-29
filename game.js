@@ -608,14 +608,18 @@ class Game {
   const k=d?Math.max(0,Math.min(1,((t.x-p.from.x)*dx+(t.y-p.from.y)*dy)/d)):0;
   return Math.hypot(t.x-p.from.x-dx*k,t.y-p.from.y-dy*k)<=p.r;
  }
+ specialDamage(p){return p.damage*(this.activeHeroes.length===2?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
   if(u.stun>0){u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
-  p.wait-=dt;if(p.wait>0)return true;
+  p.wait-=dt;
+  // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
+  if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
+  if(p.wait>0)return true;
   u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
   if(p.kind==='chant'){for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
   let blocked=false;
-  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=p.damage*(this.activeHeroes.length===2?.85:1);if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
   if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
   if(p.kind==='charge'||p.kind==='ambush'){u.x=p.x;u.y=p.y;u.lane=u.y<250?0:1;}
@@ -637,9 +641,14 @@ class Game {
  }
  enemyMove(u,t,dt){
   const m=enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
+  if(u.special||u.stun>0||u.recovery>0||u.hold)return;
   if(u.kind==='boss'&&(u.specialCooldown||0)>0)return;
   let destination=t,stop=m.stop;
-  if(m.leash&&(t.objective||distance(t,u.anchor)>m.leash)){destination=u.anchor;stop=8;u.advancing=true;}
+  if(m.leash&&(t.objective||distance(t,u.anchor)>m.leash)){const points=[[-26,-16],[26,-16],[26,16],[-26,16]];
+   u.patrolIndex??=0;const offset=points[u.patrolIndex%points.length];
+   destination={x:u.anchor.x+offset[0],y:u.anchor.y+offset[1]};stop=2;u.advancing=true;
+   if(!this.valid(destination.x,destination.y))destination=u.anchor;
+   if(distance(u,destination)<=stop+1){u.patrolIndex++;return;}}
   const d=distance(u,destination);
   if(d<=stop){u.advancing=false;return;}
   if(d>m.resume||u.advancing===undefined)u.advancing=true;
