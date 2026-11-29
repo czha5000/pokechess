@@ -209,6 +209,10 @@ class Game {
   this.stats={played:0,damage:0,healed:0,lured:0,captureAttempts:0,captures:0,cooperations:0,trios:0,coopDamage:0};
   this.message='七只候选精灵，上场两或三只，每只四招。';
  }
+ get supportTrial(){return this.arena==='clearing'&&this.wave===1;}
+ supportBoss(){return this.units.find(u=>u.side&&u.kind==='boss'&&u.hp>0)||null;}
+ supportChantTarget(){const boss=this.supportBoss();return boss&&(boss.empoweredUntil||0)<=this.time?boss:null;}
+ openCounterWindow(u){u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
  get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
@@ -265,7 +269,7 @@ class Game {
   if(this.wave===2){this.seal=this.unit({kind:'seal',name:'裂隙封印',hp:this.activeHeroes.length===2?400:530,atk:0,range:0,speed:0},this.mission.x,this.mission.y,1);this.units.push(this.seal);}
   this.message=this.mission.goal+'。上场主力全倒下立即失败。';return true;
  }
- spawn(k,l){const spec={...ENEMIES[k]};if(this.activeHeroes.length===2){spec.hp=Math.round(spec.hp*.8);spec.atk*=.85;}const u=this.unit(spec,900,LANES[l],1);u.lastHurt=this.time;u.attack=u.kind==='boss'?ENEMY_CADENCE.openingBossBasic:ENEMY_CADENCE.openingBasic;this.units.push(u);return u;}
+ spawn(k,l){const spec={...ENEMIES[k]};if(this.activeHeroes.length===2){spec.hp=Math.round(spec.hp*.8);spec.atk*=.85;}const u=this.unit(spec,900,LANES[l],1);u.lastHurt=this.time;u.attack=u.kind==='boss'?ENEMY_CADENCE.openingBossBasic:ENEMY_CADENCE.openingBasic;if(this.supportTrial)u.specialCooldown=k==='boss'?6:k==='priest'?0:2;this.units.push(u);return u;}
  refill(){
   for(let i=0;i<4;i++)if(!this.hand[i]){
    if(!this.deck.length&&this.discard.length)this.deck=this.shuffle(this.discard.splice(0));
@@ -515,7 +519,7 @@ class Game {
  }
  hit(u,n,source){
   if(this.phase!=='battle'||u.hp<=0)return;
-  if(u.side&&n>0&&source?.side===0&&source.direct&&(u.exposedUntil||0)>this.time)n*=1.25;
+  if(u.side&&n>0&&source?.side===0){const exposed=source.direct&&(u.exposedUntil||0)>this.time,counter=this.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>this.time&&(source.feedbackType==='skill'||source.kind==='firefield');if(exposed||counter)n*=1.25;}
   if(u.side&&n>0){
    u.lastHurt=this.time;
    if(source?.side===0&&source.direct){const attacker=this.units.find(t=>t.id===(source.attackerId||source.id)&&!t.side&&t.hp>0);if(attacker){u.retaliation={targetId:attacker.id,until:this.time+12};u.advancing=true;}}
@@ -611,18 +615,18 @@ class Game {
   }
   this.effects.push({kind:p.card,x:p.x,y:p.y,r:c.r,life:.45,max:.45});
  }
- enemySpec(u){if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.4,range:260,r:48,damage:32,cooldown:10};const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
+ enemySpec(u){if(this.supportTrial&&u.trait==='priest')return {kind:'chant',name:'共鸣吟唱',wind:3,range:420,r:180,damage:0,cooldown:14};if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.4,range:260,r:48,damage:32,cooldown:10};const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
  enemyIntent(u){
   if(!u?.side||u.hp<=0)return null;const spec=this.enemySpec(u);if(!spec)return null;
   if(u.special)return {...u.special,actor:u,targetName:u.special.targetName||'范围目标',readyIn:0,locked:true,inRange:true,damage:u.special.damage*(this.activeHeroes.length===2?.85:1)};
-  let target=this.target(u,false);
+  let target=this.supportTrial&&u.trait==='priest'?this.supportChantTarget():this.target(u,false);
   if(u.trait==='ambush'&&target?.kind!=='lure')target=this.mains.filter(t=>t.hp>0&&distance(u,t)<=260).sort((a,b)=>b.range-a.range)[0]||target;
-  if(!target)return {...spec,actor:u,targetName:'寻找目标',readyIn:Math.max(0,u.specialCooldown??2),inRange:false,damage:0};
+  if(!target)return {...spec,actor:u,targetName:this.supportTrial&&u.trait==='priest'&&this.supportBoss()?'等待强化消耗':'寻找目标',readyIn:Math.max(0,u.specialCooldown??2),inRange:false,damage:0};
   const busy=this.units.find(e=>e.hp>0&&e.special),readyIn=Math.max(u.specialCooldown??2,u.stun||0,u.recovery||0,(this.nextThreatAt||0)-this.time,busy?busy.special.wait+ENEMY_CADENCE.tellGap:0,0);
   return {...spec,actor:u,targetName:target.name||'灵核',targetId:target.id,readyIn,inRange:distance(u,target)<=spec.range,damage:spec.damage*(1+(u.rage||0)*.2)*((u.empoweredUntil||0)>this.time?1.25:1)*(this.activeHeroes.length===2?.85:1)};
  }
  specialTarget(u,t){
-  const spec=this.enemySpec(u);if(!spec||!t||t.objective||t.hp<=0)return null;
+  const spec=this.enemySpec(u);if(this.supportTrial&&u.trait==='priest')t=this.supportChantTarget();if(!spec||!t||t.objective||t.hp<=0)return null;
   if(u.trait==='ambush'&&t.kind!=='lure')t=this.mains.filter(h=>h.hp>0&&this.valid(h.x,h.y)&&distance(u,h)<=260).sort((a,b)=>b.range-a.range)[0]||t;
   if(distance(u,t)>spec.range)return null;
   const motion=enemyMovement(u);if(motion.leash&&u.anchor&&distance(t,u.anchor)>motion.leash&&this.retaliationTarget(u)?.id!==t.id)return null;
@@ -631,6 +635,7 @@ class Game {
   return t;
  }
  enemySpecial(u,t,fair=false){
+  if(this.supportTrial&&u.trait==='priest')t=this.supportBoss();
   if(!u.side||!this.enemySpec(u)||!t||t.objective||t.hp<=0)return false;
   if(this.time<(this.nextThreatAt||0)||this.units.some(e=>e.hp>0&&e.special))return false;
   t=this.specialTarget(u,t);if(!t)return false;
@@ -652,19 +657,20 @@ class Game {
  specialDamage(p){return p.damage*(this.activeHeroes.length===2?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
-  if(u.stun>0){u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
+  if(u.stun>0){u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
   p.wait-=dt;
   // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
   if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
   if(p.wait>0)return true;
   u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
-  if(p.kind==='chant'){for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
-  let blocked=false;
-  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  if(p.kind==='chant'){if(this.supportTrial){const t=this.supportBoss();if(t&&t.id===p.targetId&&distance(t,u)<=420)t.empoweredUntil=this.time+30;}else for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
+  let blocked=false,hits=0,allShielded=true;
+  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);hits++;if((t.shield||0)<damage)allShielded=false;if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  const trialBoss=this.supportTrial&&u.kind==='boss'&&p.damage>0;if(trialBoss)blocked=hits>0&&allShielded;
   if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
   if(p.kind==='charge'||p.kind==='ambush'){u.x=p.x;u.y=p.y;u.lane=u.y<250?0:1;}
-  u.recovery=blocked?4:2;u.attack=u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic;
+  u.recovery=blocked?4:2;if(trialBoss&&(hits===0||allShielded))this.openCounterWindow(u);u.attack=u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic;
   this.effects.push({kind:'enemy-impact',x:p.x,y:p.y,r:p.r,text:p.name,life:.45,max:.45});return true;
  }
  retaliationTarget(u){return this.active(u.retaliation)?this.units.find(t=>t.id===u.retaliation.targetId&&!t.side&&t.hp>0)||null:null;}

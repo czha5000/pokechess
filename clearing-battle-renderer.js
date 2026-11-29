@@ -172,7 +172,9 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   if(stacks){effect(u.id+'poison-ground','ring',u.x,u.y,29+3*bump,'#c68bff',.34+.2*bump,.026);if(tick&&!reduced.matches){const pulse=1-tick.life/tick.max;effect(u.id+'poison-tick','ring',u.x,u.y,29+pulse*13,'#d8a7ff',.48*(1-pulse),.029);}}
   // One compact tactical icon beside poison; long names and movement roles live in prebattle intel.
   const status=u.stun>0?['✴','眩晕']:u.recovery>0?['↺','恢复窗口 '+u.recovery.toFixed(1)+'秒']:(u.exposedUntil||0)>game.time?['!','易伤']:game.active(u.controlTag)?['⌁',u.controlTag.kind==='paralysis'?'麻痹':'牵制']:u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?['◇!','晶甲虚弱']:['◇'+(u.crystalHits||0)+'/4','晶甲：4秒内4次直接命中破甲']):u.trait==='rage'?['↑'+(u.rage||0),'蓄怒：大招伤害随层数提高']:u.regenerating?['✚','正在回生']:u.guardBank>0?['⛨','正在护卫同伴']:null;
-  const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!status;statusEl.textContent=status?.[0]||'';statusEl.title=status?.[1]||'';
+  const counter=game.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>game.time,empowered=game.supportTrial&&(u.empoweredUntil||0)>game.time;
+  const cue=counter?['↺ '+Math.ceil(u.counterUntil-game.time)+'s','反击：主动技能伤害+25%']:empowered?['↑25%','下次大招伤害+25%']:status;
+  const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!cue;statusEl.textContent=cue?.[0]||'';statusEl.title=cue?.[1]||'';statusEl.classList.toggle('counter-ready',!!counter);statusEl.classList.toggle('empowered',!!empowered&&!counter);
   a.el.querySelector('small').textContent='';
   effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#f19882':'#9aefff',.85);
   if(!u.side&&u.hero!==undefined){const color=incoming?(incoming.loss>0?'#ff566a':'#9be8ff'):'#9aefff';effect(u.id+'ally-inner','ring',u.x,u.y,19,color,.9);beam(u.id+'ally-left',{x:u.x-32,y:u.y-9},{x:u.x-32,y:u.y+9},color,1,.035);beam(u.id+'ally-right',{x:u.x+32,y:u.y-9},{x:u.x+32,y:u.y+9},color,1,.035);}
@@ -210,7 +212,9 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   for(const u of game.units.filter(u=>u.hp>0)){
    if(u.trait==='guard'){const t=game.units.find(t=>t.id===u.guardTarget&&t.hp>0);if(t&&game.guardFor(t)===u)beam(u.id+'link',{...u,h:.35},{...t,h:.35},'#8fe4ff',.8,.025);}
    if(game.active(u.breach))effect(u.id+'breach','ring',u.x,u.y,37,'#ffe89b');
+   if(game.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>game.time)effect(u.id+'counter','ring',u.x,u.y,49,'#98f1d0',.8,.08);
    const p=u.special;if(!p)continue;
+   if(game.supportTrial&&p.kind==='chant'){const t=game.units.find(t=>t.id===p.targetId&&t.hp>0);if(t){beam(u.id+'chant-link',{...u,h:.55},{...t,h:.55},'#e0a8ff',.85,.045);effect(t.id+'empower-target','ring',t.x,t.y,49,'#e0a8ff',.85,.08);label(u.id+'chant-label','强化 → '+Math.max(0,p.wait).toFixed(1)+'s',(u.x+t.x)/2,(u.y+t.y)/2,.8,'gold');}effect(u.id+'casting','ring',u.x,u.y,32,'#e0a8ff',.8,.08);continue;}
    const dangerColor=p.kind==='chant'?'#bb9aff':'#ff453e';
    effect(u.id+'warning','disk',p.x,p.y,p.r,dangerColor,.24+.12*(1-p.wait/p.wind),.065);
    const boundary=effect(u.id+'warning-edge','ring',p.x,p.y,p.r,dangerColor,1,.07);boundary.geometry=warningRingGeo;

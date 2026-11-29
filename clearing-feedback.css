@@ -160,3 +160,5 @@ body[data-arena="clearing"] .world-unit::after{background:#e1dcc673}
 
 /* Future seed additions are not current poison stacks. */
 .poison-future{font:600 10px/1 system-ui;color:#dec8eb;white-space:nowrap}.poison-future:empty{display:none}
+.state-badge.counter-ready{background:#123e35ed;color:#b5ffe3;border:1px solid #74cbb0;font-weight:750}
+.state-badge.empowered{background:#49255ded;color:#f0c8ff;border:1px solid #ce93ef}
