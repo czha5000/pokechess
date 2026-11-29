@@ -126,12 +126,14 @@ const ENEMIES = {
 };
 
 const ENEMY_MOVEMENT={
- chase:{name:'追击',stop:38,resume:48},
- boss:{name:'稳步压阵',stop:55,resume:64},
- ranged:{name:'远程驻足',stop:205,resume:235},
- sentry:{name:'区域驻守',stop:75,resume:120,leash:160}
+ chase:{name:'近战',stop:38,resume:48},
+ charger:{name:'冲锋',stop:130,resume:155,retreat:80},
+ boss:{name:'近战',stop:55,resume:64},
+ ranged:{name:'远程',stop:205,resume:235,retreat:135},
+ sentry:{name:'守卫',stop:75,resume:120,leash:160},
+ guard:{name:'护卫',stop:130,resume:155,retreat:80,leash:160}
 };
-function enemyMovement(u){return ENEMY_MOVEMENT[u.kind==='boss'?'boss':u.trait==='guard'||u.trait==='crystal'||u.trait==='regen'?'sentry':u.kind==='archer'?'ranged':'chase'];}
+function enemyMovement(u){return ENEMY_MOVEMENT[u.kind==='boss'?'boss':u.trait==='crystal'?'ranged':u.trait==='guard'?'guard':u.trait==='regen'?'sentry':u.kind==='archer'?'ranged':u.kind==='brute'?'charger':'chase'];}
 
 const WAVE_PLANS=[
  [[0,'boss',0,760,155],[0,'rage',0,850,95],[0,'crystal',1,800,345],[0,'archer',0,870,225]],
@@ -140,7 +142,7 @@ const WAVE_PLANS=[
 ];
 TACTICS.shieldcraft={name:'积盾与兑现',party:[0,4],roles:[],guide:'护盾可累加；盾击保留护盾，碎甲重击消耗全部盾。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.shieldcraft.loadouts[0]=['waterneedle','shell','shieldbash','rush'];TACTICS.shieldcraft.loadouts[4]=['grit','bulwark','shieldbash','shieldstrike'];
 TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'毒层无上限，每2秒结算后减1；普通攻击不耗毒。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','blossom'];TACTICS.toxincraft.loadouts[6]=['shadowpin','toxinburst','harvest','substitute'];
-const ENEMY_INFO={raider:'近战消耗：保护脆弱后排。',brute:'蓄力直线冲撞：侧向位移或打断。',archer:'延迟轰炸锁定落点：离开预警圈。',rage:'每8秒蓄怒强化大招：优先击破，或留控制打断。',crystal:'4秒内4次直接命中破甲：小技能配合普攻，破甲后再爆发；灼烧不计次数。',regen:'4秒未受伤开始回血：孢毒或持续进攻压制回血。',guard:'护链保护附近同伴：击杀护卫或击退拉开连接。',priest:'吟唱强化同伴下一次大招：保留落雷或咬住打断。',ambush:'标记远程主力位置后突袭：保留位移躲落点。',boss:'蓄力重锤，收招时停步停攻：拖角色闪避，高费技能反击。'};
+const ENEMY_INFO={raider:'近战消耗：保护脆弱后排。',brute:'中距蓄力冲撞，收招后拉开；受击追击攻击者12秒，可侧移或打断。',archer:'延迟轰炸锁定落点：离开预警圈。',rage:'每8秒蓄怒强化大招：优先击破，或留控制打断。',crystal:'远程晶焰轰击，贴近会拉开；4秒内4次直接命中破甲，破甲后爆发。',regen:'4秒未受伤开始回血：孢毒或持续进攻压制回血。',guard:'护链保护附近同伴：击杀护卫或击退拉开连接。',priest:'吟唱强化同伴下一次大招：保留落雷或咬住打断。',ambush:'标记远程主力位置后突袭：保留位移躲落点。',boss:'蓄力重锤，收招时停步停攻：拖角色闪避，高费技能反击。'};
 Object.values(CARDS).forEach(c=>{c.tags=[];if(c.poison||c.harvest)c.tags.push('孢毒');if(c.shieldStrike)c.tags.push('护甲转伤');if(c.single)c.tags.push('单体');if(c.burn)c.tags.push('点燃');if(c.stun)c.tags.push('打断');if(c.type==='dash')c.tags.push('位移');if(c.centerDamage)c.tags.push('单体爆发');if(c.type==='firefield'||c.type==='blast'&&!c.centerDamage&&!c.single)c.tags.push('范围压制');if(c.type==='shield'||c.type==='lure'||c.shield)c.tags.push('保护');if(c.type==='heal'||c.type==='healfield'||c.heal)c.tags.push('治疗');if(c.spread||c.pull||c.push||c.control||c.allySetupBonus)c.tags.push('协作');if(c.type==='pack')c.tags.push('召唤');});
 
 // Shared vocabulary describes actual mechanics, not prescribed skill combinations.
@@ -417,7 +419,7 @@ class Game {
    this.cooperate('接力追击',u,[mark.helperId,mark.sourceId,p.casterId],mark.token+':follow:'+u.id);
    base+=extra;
   }
-  this.hit(u,base,{...source,direct:true,feedbackType:'skill',hitToken:p.id});
+  this.hit(u,base,{...source,attackerId:p.casterId,direct:true,feedbackType:'skill',hitToken:p.id});
  }
  coopPreview(c,caster,point,potency){
   const targets=this.skillTargets(c,point),links=[];
@@ -480,6 +482,7 @@ class Game {
   if(u.side&&n>0&&source?.side===0&&source.direct&&(u.exposedUntil||0)>this.time)n*=1.25;
   if(u.side&&n>0){
    u.lastHurt=this.time;
+   if(source?.side===0&&source.direct){const attacker=this.units.find(t=>t.id===(source.attackerId||source.id)&&!t.side&&t.hp>0);if(attacker){u.retaliation={targetId:attacker.id,until:this.time+12};u.advancing=true;}}
    if(u.trait==='crystal'){
     const weak=(u.vulnerableUntil||0)>this.time;n*=weak?1.4:.65;
     if(!weak&&source?.direct){if(this.time>(u.comboUntil||0)){u.crystalHits=0;u.crystalTokens=new Set();}const token=source.hitToken;u.crystalTokens??=new Set();if(!u.crystalTokens.has(token)){if(!u.crystalHits)u.comboUntil=this.time+4;u.crystalTokens.add(token);u.crystalHits=(u.crystalHits||0)+1;if(u.crystalHits>=4){u.vulnerableUntil=this.time+5;u.crystalHits=0;u.crystalTokens.clear();this.effects.push({kind:'text',text:'晶甲破裂 · 虚弱5秒',x:u.x,y:u.y,life:1.3,max:1.3});}}}
@@ -570,21 +573,21 @@ class Game {
   }
   this.effects.push({kind:p.card,x:p.x,y:p.y,r:c.r,life:.45,max:.45});
  }
- enemySpec(u){const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
+ enemySpec(u){if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.4,range:260,r:48,damage:32,cooldown:10};const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
  enemyIntent(u){
   if(!u?.side||u.hp<=0)return null;const spec=this.enemySpec(u);if(!spec)return null;
   if(u.special)return {...u.special,actor:u,targetName:u.special.targetName||'范围目标',readyIn:0,locked:true,inRange:true,damage:u.special.damage*(this.activeHeroes.length===2?.85:1)};
-  const enemies=this.units.filter(t=>t.hp>0&&!t.side&&t.kind!=='seal');let target=enemies.find(t=>t.kind==='lure'&&distance(u,t)<175)||enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b))[0];
-  if(u.trait==='ambush')target=this.mains.filter(t=>t.hp>0&&distance(u,t)<=260).sort((a,b)=>b.range-a.range)[0]||target;
+  let target=this.target(u,false);
+  if(u.trait==='ambush'&&target?.kind!=='lure')target=this.mains.filter(t=>t.hp>0&&distance(u,t)<=260).sort((a,b)=>b.range-a.range)[0]||target;
   if(!target)return {...spec,actor:u,targetName:'寻找目标',readyIn:Math.max(0,u.specialCooldown??2),inRange:false,damage:0};
   const busy=this.units.find(e=>e.hp>0&&e.special),readyIn=Math.max(u.specialCooldown??2,u.stun||0,u.recovery||0,(this.nextThreatAt||0)-this.time,busy?busy.special.wait+ENEMY_CADENCE.tellGap:0,0);
   return {...spec,actor:u,targetName:target.name||'灵核',targetId:target.id,readyIn,inRange:distance(u,target)<=spec.range,damage:spec.damage*(1+(u.rage||0)*.2)*((u.empoweredUntil||0)>this.time?1.25:1)*(this.activeHeroes.length===2?.85:1)};
  }
  specialTarget(u,t){
   const spec=this.enemySpec(u);if(!spec||!t||t.objective||t.hp<=0)return null;
-  if(u.trait==='ambush')t=this.mains.filter(h=>h.hp>0&&this.valid(h.x,h.y)&&distance(u,h)<=260).sort((a,b)=>b.range-a.range)[0]||t;
+  if(u.trait==='ambush'&&t.kind!=='lure')t=this.mains.filter(h=>h.hp>0&&this.valid(h.x,h.y)&&distance(u,h)<=260).sort((a,b)=>b.range-a.range)[0]||t;
   if(distance(u,t)>spec.range)return null;
-  const motion=enemyMovement(u);if(motion.leash&&u.anchor&&distance(t,u.anchor)>motion.leash)return null;
+  const motion=enemyMovement(u);if(motion.leash&&u.anchor&&distance(t,u.anchor)>motion.leash&&this.retaliationTarget(u)?.id!==t.id)return null;
   if(spec.kind==='ambush'&&!this.valid(t.x,t.y))return null;
   if(spec.kind==='charge')for(let i=0;i<=20;i++)if(!this.valid(u.x+(t.x-u.x)*i/20,u.y+(t.y-u.y)*i/20))return null;
   return t;
@@ -626,11 +629,13 @@ class Game {
   u.recovery=blocked?4:2;u.attack=u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic;
   this.effects.push({kind:'enemy-impact',x:p.x,y:p.y,r:p.r,text:p.name,life:.45,max:.45});return true;
  }
+ retaliationTarget(u){return this.active(u.retaliation)?this.units.find(t=>t.id===u.retaliation.targetId&&!t.side&&t.hp>0)||null:null;}
  target(u,track=true){
   const enemies=this.units.filter(t=>t.hp>0&&t.side!==u.side&&t.kind!=='seal');
   if(u.side){
    const lure=enemies.find(t=>t.kind==='lure'&&distance(u,t)<175);
    if(lure){if(track&&!u.lured){this.stats.lured++;u.lured=true;}return lure;}
+   const attacker=this.retaliationTarget(u);if(attacker)return attacker;
   }
   const candidates=enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b));
   if(candidates[0]&&distance(u,candidates[0])<(u.side?235:310))return candidates[0];
@@ -640,23 +645,36 @@ class Game {
   return null;
  }
  enemyMove(u,t,dt){
-  const m=enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
-  if(u.special||u.stun>0||u.recovery>0||u.hold)return;
+  if(!t)return;const m=enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
+  if(u.special||u.stun>0||u.recovery>0||u.hold||u.busy)return;
   if(u.kind==='boss'&&(u.specialCooldown||0)>0)return;
-  let destination=t,stop=m.stop;
-  if(m.leash&&(t.objective||distance(t,u.anchor)>m.leash)){const points=[[-26,-16],[26,-16],[26,16],[-26,16]];
-   u.patrolIndex??=0;const offset=points[u.patrolIndex%points.length];
-   destination={x:u.anchor.x+offset[0],y:u.anchor.y+offset[1]};stop=2;u.advancing=true;
+  const provoked=this.retaliationTarget(u)?.id===t.id;
+  let destination=t,stop=m.stop,patrol=false;
+  u.aiState=provoked&&distance(u,t)>(this.enemySpec(u)?.range||0)?'追击':m.name;
+  if(m.leash&&!provoked&&(t.objective||distance(t,u.anchor)>m.leash)){
+   const points=[[-26,-16],[26,-16],[26,16],[-26,16]];u.patrolIndex??=0;const offset=points[u.patrolIndex%points.length];
+   destination={x:u.anchor.x+offset[0],y:u.anchor.y+offset[1]};stop=2;u.advancing=true;patrol=true;u.repositioning=false;u.aiState='回防';
    if(!this.valid(destination.x,destination.y))destination=u.anchor;
-   if(distance(u,destination)<=stop+1){u.patrolIndex++;return;}}
-  const d=distance(u,destination);
-  if(d<=stop){u.advancing=false;return;}
-  if(d>m.resume||u.advancing===undefined)u.advancing=true;
-  if(!u.advancing||u.hold)return;
-  // Stop at the desired distance instead of stepping into the target's position.
-  const scale=Math.max(0,(d-stop)/d),point={x:u.x+(destination.x-u.x)*scale,y:u.y+(destination.y-u.y)*scale};
-  this.move(u,point,dt);
+   if(distance(u,destination)<=stop+1){u.patrolIndex++;return;}
+  }
+  const d=distance(u,destination);let point=null;
+  if(!patrol&&!t.objective&&m.retreat&&(d<m.retreat||u.repositioning)){
+   u.repositioning=d<stop-3;
+   if(u.repositioning){const dx=d>.01?(u.x-t.x)/d:1,dy=d>.01?(u.y-t.y)/d:0;point={x:t.x+dx*stop,y:t.y+dy*stop};u.aiState='拉开';}
+  }
+  if(!point){
+   if(d<=stop)u.advancing=false;
+   if(d>m.resume||u.advancing===undefined)u.advancing=true;
+   if(u.advancing&&d>stop){const scale=(d-stop)/d;point={x:u.x+(destination.x-u.x)*scale,y:u.y+(destination.y-u.y)*scale};}
+  }
+  // Walking actors steer apart; never push a casting/recovering actor or a player unit.
+  if(this.arena==='clearing'&&!patrol){
+   let sx=0,sy=0;for(const ally of this.units){if(ally===u||!ally.side||ally.hp<=0||ally.kind==='seal')continue;const gap=distance(u,ally);if(gap>=95)continue;const sign=Number(u.id.slice(1))<Number(ally.id.slice(1))?-1:1,weight=(95-gap)/95;sx+=(gap>.01?(u.x-ally.x)/gap:0)*weight;sy+=(gap>.01?(u.y-ally.y)/gap:sign)*weight;}
+   if(Math.hypot(sx,sy)>.06){const dx=point?point.x-u.x:0,dy=point?point.y-u.y:0,len=Math.hypot(dx,dy),stride=Math.min(35,len);point={x:u.x+(len?dx/len*stride:0)+sx*45,y:u.y+(len?dy/len*stride:0)+sy*45};}
+  }
+  if(point){if(this.arena==='clearing'){point.x=Math.max(110,Math.min(900,point.x));point.y=Math.max(60,Math.min(440,point.y));}if(this.valid(point.x,point.y))this.move(u,point,dt);}
  }
+
  move(u,t,dt){
   if(!u.speed)return;let tx=t.x,ty=t.y;
   const crossing=(u.x<=430&&tx>430)||(u.x>=570&&tx<570)||(u.x>430&&u.x<570);

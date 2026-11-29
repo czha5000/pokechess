@@ -74,7 +74,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  function facingTarget(u,game){
   if(game.phase!=='battle')return null;
   const distance=t=>Math.hypot(u.x-t.x,u.y-t.y),enemies=game.units.filter(t=>t.hp>0&&t.side!==u.side&&t.kind!=='seal');
-  if(u.side){const lure=enemies.find(t=>t.kind==='lure'&&distance(t)<175);if(lure)return lure;}
+  if(u.side){const lure=enemies.find(t=>t.kind==='lure'&&distance(t)<175);if(lure)return lure;const attacker=game.retaliationTarget(u);if(attacker)return attacker;}
   const nearest=enemies.filter(t=>true).sort((a,b)=>distance(a)-distance(b))[0];
   if(nearest&&distance(nearest)<(u.side?235:310))return nearest;
   if(game.wave===1)return {...game.mission,objective:true};
@@ -107,7 +107,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    else a.special=null;
    if(u.special||u.recovery>0||u.stun>0){a.lastAttack=u.attack;return;}
   }
-  if(a.kind!=='boss'&&u.side&&u.special){a.enemyRelease=game.time+u.special.wait;a.enemyAction=u.kind==='archer'?'001fight_d':'001fight_b';a.enemyFollowStart=u.special.kind==='charge'?1.1:.65;const anticipation=u.special.kind==='charge'&&u.special.wait<.28?.65+.45*clamp(1-u.special.wait/.28,0,1):.65*Math.min(1,clamp(1-u.special.wait/u.special.wind,0,1)/.45);pose(a,a.enemyAction,anticipation);a.lastAttack=u.attack;return;}
+  if(a.kind!=='boss'&&u.side&&u.special){a.enemyRelease=game.time+u.special.wait;a.enemyAction=['bomb','chant'].includes(u.special.kind)?'001fight_d':'001fight_b';a.enemyFollowStart=u.special.kind==='charge'?1.1:.65;const anticipation=u.special.kind==='charge'&&u.special.wait<.28?.65+.45*clamp(1-u.special.wait/.28,0,1):.65*Math.min(1,clamp(1-u.special.wait/u.special.wind,0,1)/.45);pose(a,a.enemyAction,anticipation);a.lastAttack=u.attack;return;}
   if(a.enemyRelease!==undefined&&game.time>=a.enemyRelease&&game.time-a.enemyRelease<.4){pose(a,a.enemyAction,(a.enemyFollowStart||.65)+(1.75-(a.enemyFollowStart||.65))*(game.time-a.enemyRelease)/.4);a.lastAttack=u.attack;return;}
   const cast=game.pending.find(p=>p.casterId===u.id&&p.stage==='windup');
   if(cast){a.cast={id:cast.id,release:game.time+cast.wait,point:{x:cast.x,y:cast.y}};const c=window.DeployGame.CARDS[cast.card];pose(a,'001fight_d',1.05*clamp(1-cast.wait/c.wind,0,1));}
@@ -148,9 +148,9 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
 
   for(const m of a.owned)if(m.emissive){m.emissive.copy(m.userData.baseEmission);if(u.flash>0)m.emissive.set('#fff4bf');m.emissiveIntensity=u.flash>0?.35:m.userData.baseEmissionIntensity;}
   const h=heights[u.kind]||.7,p=project(u.x,u.y,h+.12);a.labelPoint=p;
-  a.el.classList.toggle('enemy',!!u.side);a.el.querySelector('b').textContent=(u.name||'');a.el.querySelector('em').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.hp-trail').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.unit-shield').textContent=u.shield>0?'⛨ '+Math.ceil(u.shield):'';a.el.querySelector('.hp-forecast').style.display='none';a.el.querySelector('.forecast-copy').textContent='';
+  a.el.classList.toggle('enemy',!!u.side);a.el.querySelector('b').textContent=(u.name||'')+(u.side?' · '+window.DeployGame.enemyMovement(u).name:'');a.el.querySelector('em').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.hp-trail').style.width=(u.max?Math.max(0,u.hp/u.max)*100:100)+'%';a.el.querySelector('.unit-shield').textContent=u.shield>0?'⛨ '+Math.ceil(u.shield):'';a.el.querySelector('.hp-forecast').style.display='none';a.el.querySelector('.forecast-copy').textContent='';
   const trait=u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?'虚弱':'晶甲 '+(u.crystalHits||0)+'/4'):u.trait==='rage'?'蓄怒 '+(u.rage||0)+'/3':u.trait==='regen'?'回生':u.trait==='guard'?'护链':u.trait==='priest'?'共鸣':u.trait==='ambush'?'伏击':'';
-  a.el.querySelector('small').textContent=u.stun>0?'眩晕':u.recovery>0?'反击 '+u.recovery.toFixed(1)+'s':(u.exposedUntil||0)>game.time?'易伤 '+(u.exposedUntil-game.time).toFixed(1)+'s':game.active(u.poison)?'毒 '+u.poison.stacks+'层 · 基础 '+Math.round(u.poison.stacks*game.power)+'/跳':game.active(u.controlTag)?(u.controlTag.kind==='paralysis'?'麻痹':'牵制')+' '+Math.max(0,u.controlTag.until-game.time).toFixed(1)+'s':game.active(u.burn)?'灼烧':u.shield>0?'护盾 '+Math.ceil(u.shield):trait;
+  a.el.querySelector('small').textContent=u.stun>0?'眩晕':u.recovery>0?'反击 '+u.recovery.toFixed(1)+'s':(u.exposedUntil||0)>game.time?'易伤 '+(u.exposedUntil-game.time).toFixed(1)+'s':game.active(u.poison)?'毒 '+u.poison.stacks+'层 · 基础 '+Math.round(u.poison.stacks*game.power)+'/跳':game.active(u.controlTag)?(u.controlTag.kind==='paralysis'?'麻痹':'牵制')+' '+Math.max(0,u.controlTag.until-game.time).toFixed(1)+'s':game.active(u.burn)?'灼烧':u.shield>0?'护盾 '+Math.ceil(u.shield):!u.special&&game.retaliationTarget(u)&&window.DeployGame.distance(u,game.retaliationTarget(u))>game.enemySpec(u).range?'追击 · '+trait:trait;
   effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#e69b80':'#a6f5de',.72);
   if(u.shield>0)effect(u.id+'shield','orb',u.x,u.y,34,'#8cddf1',.12,h*.45);
  }
