@@ -110,7 +110,7 @@ const RELICS = [
  {id:'vital',name:'生命枝芽',desc:'上场主力最大生命 +35'}
 ];
 const MISSIONS = [
- {id:'guard',name:'溪口守卫',goal:'击败首领与三名随从，守住灵核',limit:150},
+ {id:'guard',name:'溪口守卫',goal:'击败首领与一名随从，守住灵核',limit:150},
  {id:'occupy',name:'夺取风眼',goal:'主力占据风眼累计 14 秒，敌人在圈内时停计',limit:150,x:660,y:155,r:88,required:14},
  {id:'break',name:'摧毁裂隙',goal:'推进并摧毁右下方封印',limit:150,x:825,y:345}
 ];
@@ -138,9 +138,9 @@ const ENEMY_MOVEMENT={
 function enemyMovement(u){return ENEMY_MOVEMENT[u.kind==='boss'?'boss':u.trait==='crystal'?'ranged':u.trait==='guard'?'guard':u.trait==='regen'?'sentry':u.kind==='archer'?'ranged':u.kind==='brute'?'charger':'chase'];}
 
 const WAVE_PLANS=[
- [[0,'boss',0,760,155],[0,'rage',0,850,95],[0,'crystal',1,800,345],[0,'archer',0,870,225]],
- [[0,'boss',0,760,155],[0,'regen',1,800,345],[0,'guard',0,850,95],[0,'priest',0,870,225]],
- [[0,'boss',1,760,345],[0,'ambush',0,800,155],[0,'archer',1,870,405],[0,'rage',1,850,265]]
+ [[0,'boss',0,760,155],[0,'archer',1,850,345]],
+ [[0,'boss',0,760,155],[0,'priest',1,850,345]],
+ [[0,'boss',1,760,345],[0,'crystal',0,850,155]]
 ];
 TACTICS.shieldcraft={name:'积盾与兑现',party:[0,4],roles:[],guide:'护盾可累加；盾击保留护盾，碎甲重击消耗全部盾。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.shieldcraft.loadouts[0]=['waterneedle','shell','shieldbash','rush'];TACTICS.shieldcraft.loadouts[4]=['grit','bulwark','shieldbash','shieldstrike'];
 TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'毒层无上限，每2秒结算后减1；普通攻击不耗毒。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','blossom'];TACTICS.toxincraft.loadouts[6]=['poisonseed','toxinburst','shadowpin','substitute'];
@@ -209,6 +209,7 @@ class Game {
   this.stats={played:0,damage:0,healed:0,lured:0,captureAttempts:0,captures:0,cooperations:0,trios:0,coopDamage:0};
   this.message='七只候选精灵，上场两或三只，每只四招。';
  }
+ get encounterCount(){return WAVE_PLANS[this.wave].length;}
  get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
  applyBuild(b){if(this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
