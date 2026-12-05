@@ -1,0 +1,193 @@
+/* The approved lightweight forest UI, scoped to the clearing trial. */
+body[data-arena="clearing"] #danger{display:none!important}
+body[data-arena="clearing"][data-phase="battle"] .instruction{display:none!important}
+body[data-arena="clearing"][data-phase="battle"].is-aiming .instruction{display:flex!important;max-width:65%;min-height:0;padding:5px 10px;border-radius:16px;background:#152b21e8;bottom:8px;box-shadow:none}
+body[data-arena="clearing"][data-phase="battle"].is-aiming .instruction #detail,body[data-arena="clearing"][data-phase="battle"] .instruction #coop-preview{display:none!important}
+body[data-arena="clearing"] .world-float.world-threat{background:#4c1718ee;border:1px solid #ffb89a;border-radius:15px;padding:3px 9px;color:#fff2da;font-size:14px;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #12090777;white-space:nowrap}
+body[data-arena="clearing"] .toast{font-size:11px;padding:5px 10px;max-width:55%;border-radius:14px;background:#183025dc;bottom:8px;box-shadow:none}
+body[data-arena="clearing"].is-aiming .toast{visibility:hidden}
+body[data-arena="clearing"] .field-note{font-size:10px!important;font-weight:400!important;padding:4px 9px!important;max-width:60%}
+body[data-arena="clearing"]{--gold:#dcc99d;--ink:#12221f;--panel:#182b26;color:#f0efdf;background:#0c1816}
+body[data-arena] h1{font-family:"Songti SC",SimSun,serif;font-size:23px;letter-spacing:3px;text-shadow:0 2px 4px #0006;color:#f0e6c9}
+body[data-arena] header button,body[data-arena] .instruction button,body[data-arena] .energy-row button{border:1px solid #b5c4a64d;border-radius:18px;background:#20382fe8;color:#ebead7;box-shadow:none}
+body[data-arena] .field,body[data-arena]:not([data-phase="setup"]) .field:has(#board[data-engine="three"]){border:1px solid #c5c7a45e;border-radius:10px;box-shadow:0 5px 22px #0003}
+body[data-arena] .field-note{background:#172a23db;border:1px solid #cfbf8b44;border-radius:15px;box-shadow:none;font-weight:400}
+body[data-arena]:not([data-phase="setup"]) .hand{gap:10px;background:#12251d80;border:1px solid #c5b88433;border-radius:12px;padding:7px 9px}
+body[data-arena]:not([data-phase="setup"]) .card{--accent:#e2c28d;background:radial-gradient(ellipse at 50% 5%,#9e82443d,transparent 70%),linear-gradient(150deg,#293d32,#11241e);border:1px solid #b8a87d80;border-bottom:2px solid #8e7950;border-radius:9px;box-shadow:inset 0 0 0 3px #14271e,0 3px 8px #0004;padding:8px 10px;overflow:visible}
+body[data-arena]:not([data-phase="setup"]) .card[data-kind="shield"],body[data-arena]:not([data-phase="setup"]) .card[data-kind="heal"]{background:radial-gradient(ellipse at 50% 5%,#4a8e8b55,transparent 70%),linear-gradient(150deg,#243e37,#102621)}
+body[data-arena]:not([data-phase="setup"]) .card.selected{border-color:#ffe6b2;box-shadow:inset 0 0 0 3px #14271e,0 0 0 1px #dac798,0 3px 14px #e4cd7744}
+body[data-arena]:not([data-phase="setup"]) .card .cost{left:-5px;right:auto;top:-5px;border-radius:7px 7px 10px 10px;width:26px;height:29px;line-height:26px;border:1px solid #d7c79d;background:linear-gradient(140deg,#516752,#163729);font-family:Georgia,serif;font-size:19px;box-shadow:0 2px 5px #0005}
+body[data-arena]:not([data-phase="setup"]) .card b{font-family:"Songti SC",SimSun,serif;font-size:16px;font-weight:600;letter-spacing:1px;color:#f4edd9;text-shadow:none;text-align:center}
+body[data-arena]:not([data-phase="setup"]) .card .owner{font-size:9px;color:#bdcdbb;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0;padding-left:18px;padding-right:0}
+body[data-arena]:not([data-phase="setup"]) .card .skill-art{height:48px;filter:drop-shadow(0 2px 8px #d7c78733)}
+body[data-arena] .hero-status{border:1px solid #b5c2a04d!important;background:linear-gradient(135deg,#283d31,#14291f)!important;border-radius:10px!important;box-shadow:none!important}
+body[data-arena] .energy-track{border:1px solid #b4c4a36b;border-radius:4px;background:#14261e;box-shadow:none}
+body[data-arena] .world-unit>i{height:6px!important;background:#14221fe6;border:1px solid #ddd9b48c!important;border-radius:1px!important;position:relative;overflow:hidden;box-shadow:0 1px 3px #0005}
+body[data-arena] .world-unit>i em{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#c2d7a6,#719570);z-index:1;transition:width .08s}
+.hp-trail{display:block;position:absolute;left:0;top:0;bottom:0;background:#ffe6a7;transition:width .65s ease .3s;z-index:0}
+.hp-forecast{display:none;position:absolute;top:0;bottom:0;z-index:2;background:repeating-linear-gradient(120deg,#fff0c6 0 3px,#8d6a5288 3px 6px)}
+.unit-shield{color:#bcecf3;font-size:10px;line-height:1.25;min-height:0;text-shadow:0 1px 3px #182d31}
+.unit-shield:empty{display:none}
+.forecast-copy{color:#fff0c2;font-size:11px;white-space:nowrap;background:#13271de8;border:1px solid #dac99a77;border-radius:8px;padding:3px 6px;margin-top:3px}
+.forecast-copy:empty{display:none}
+body[data-arena] .world-unit b{font-size:11px;letter-spacing:.2px;text-shadow:0 2px 4px #132a14}
+body[data-arena] .world-unit small{font-size:10px;color:#e5dece}
+.world-float.damage-skill{font-family:Georgia,serif;font-weight:700;font-size:27px;color:#ffedb6;text-shadow:0 2px #4b3527,0 0 8px #17271c}
+.world-float.damage-basic{font-size:13px;color:#eee8d2;opacity:.8}
+.world-float.damage-poison{font-family:Georgia,serif;font-size:19px;color:#e5b4ff;text-shadow:0 2px 4px #372247}
+.world-float.damage-shield{font-size:18px;color:#b5eeff;text-shadow:0 2px 4px #153340}
+.world-float.estimate{font-size:10px;color:#f6e6b8;background:#183025e8;border:1px solid #d2c38c66;border-radius:12px;padding:3px 8px}
+@media(max-height:550px){body[data-arena] h1{font-size:18px}body[data-arena]:not([data-phase="setup"]) .card{padding:5px 8px}body[data-arena]:not([data-phase="setup"]) .card b{font-size:13px}body[data-arena]:not([data-phase="setup"]) .card .skill-art{height:34px}body[data-arena]:not([data-phase="setup"]) .card .cost{width:22px;height:25px;font-size:16px;line-height:22px}body[data-arena]:not([data-phase="setup"]) .hand{gap:7px;padding:5px 7px}.forecast-copy{font-size:9px}.world-float.damage-skill{font-size:22px}.world-float.damage-shield{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.hp-trail,body[data-arena] .world-unit>i em{transition:none}}
+
+/* Action refusal stays readable while aiming; it must not be hidden with the toast. */
+body[data-arena="clearing"][data-phase="battle"].is-aiming .instruction{position:absolute;bottom:calc(100% + 6px);left:4px;right:auto;z-index:12;background:#152b21;pointer-events:none}
+body[data-arena="clearing"][data-phase="battle"].is-aiming[data-aim-state="blocked"] .instruction{background:#481d21f2;border:1px solid #f2b6a2;color:#fff0e5;max-width:80%}
+body[data-arena="clearing"].is-aiming .instruction #hint{font-size:13px;line-height:1.35}
+body[data-arena="clearing"][data-aim-state="approach"] .instruction{border:1px solid #e5c389}
+
+body[data-arena="clearing"][data-phase="setup"] #start-dock{position:sticky;top:-8px;z-index:5;background:#182b26;padding:4px 0 10px}
+body[data-arena="clearing"][data-phase="setup"] #start-dock #begin{min-height:44px;margin:0;width:100%}
+body[data-arena="clearing"][data-phase="setup"] #tactics:not([data-expanded="true"]) button[data-tactic]:not([data-tactic="tactical"]):not([data-tactic="shieldcraft"]):not([data-tactic="toxincraft"]){display:none}
+body[data-arena="clearing"] #more-tactics{grid-column:1/-1;min-height:34px;background:transparent}
+body[data-arena="clearing"] #caster-picker{background:#142a23f5;border-color:#dfca96;color:#f3ecdc}
+body[data-arena="clearing"] #caster-picker button{min-height:44px;min-width:96px;font-size:13px;touch-action:none}
+
+/* Round 2: readable identity labels and usable tactical controls. */
+body[data-arena="clearing"] .world-unit{background:#15261fcc;border-radius:5px;padding:2px 3px;box-sizing:border-box}
+body[data-arena="clearing"] .world-unit::after{content:"";position:absolute;left:50%;top:100%;height:1px;width:var(--leader-length,0px);background:#e1dcc6a0;transform:rotate(var(--leader-angle,0rad));transform-origin:0 50%}
+@media(orientation:landscape) and (max-height:550px){
+ body[data-arena="clearing"]:not([data-phase="setup"]) main{grid-template-rows:44px minmax(0,1fr) 102px}
+ body[data-arena="clearing"] header nav button{min-height:44px;font-size:12px}
+ body[data-arena="clearing"] #pause{min-width:94px}
+ body[data-arena="clearing"] #restart{margin-right:12px}
+ body[data-arena="clearing"]:not([data-phase="setup"]) header h1{display:none}
+ body[data-arena="clearing"]:not([data-phase="setup"]) header{justify-content:flex-end}
+ body[data-arena="clearing"]:not([data-phase="setup"]) .status{justify-self:start;max-width:230px;gap:6px;font-size:10px}
+ body[data-arena="clearing"] .hero-copy small,body[data-arena="clearing"] .hero-copy em{font-size:10px}
+ body[data-arena="clearing"] .card .owner{font-size:10px}
+}
+
+/* Round 3: identity and build choices before reference text. */
+body[data-arena="clearing"] .pokemon-portrait{width:40px;height:40px;object-fit:contain;vertical-align:middle;pointer-events:none}
+body[data-arena="clearing"] .hero-sigil{display:flex;align-items:center;justify-content:center;min-width:30px;width:32px;height:38px;background:#10241e;border:1px solid #b6c99c66;border-radius:8px;overflow:hidden}
+body[data-arena="clearing"] .hero-sigil img{width:38px;height:38px}
+body[data-arena="clearing"] #caster-picker img{width:32px;height:32px}
+body[data-arena="clearing"] #inspect{background:#152820;color:#f0ebd9;border:1px solid #b8aa80;border-radius:12px}
+body[data-arena="clearing"] .dialog-head h2{font-size:19px;margin:0}
+body[data-arena="clearing"] .dialog-head{position:sticky;top:0;background:#152820;z-index:3;padding:4px 0 8px}
+body[data-arena="clearing"] .loadout-tabs{align-items:center;overflow:visible;flex-wrap:wrap}
+body[data-arena="clearing"] .loadout-tabs button{min-height:44px;padding:2px 9px;background:#20382e;border-color:#788969}
+body[data-arena="clearing"] .loadout-tabs .selected{border-color:#e4c584;background:#3c5140}
+body[data-arena="clearing"] .reserve-roster summary{cursor:pointer;padding:12px;font-size:12px}
+body[data-arena="clearing"] .reserve-roster>div{display:flex;flex-wrap:wrap;gap:4px}
+body[data-arena="clearing"] .loadout-slots{padding-bottom:8px}
+body[data-arena="clearing"] .loadout-tile{background:#21372d;border-color:#71856d;box-shadow:none}
+body[data-arena="clearing"] .loadout-tile .skill-art{height:42px}
+body[data-arena="clearing"] .loadout-tile small{font-size:11px;color:#e0dfcd}
+body[data-arena="clearing"] .loadout-cost{border-radius:50%;background:#476250;width:22px;height:22px;text-align:center;line-height:22px}
+body[data-arena="clearing"] #inspect h3{font-size:13px;margin:6px 0}
+body[data-arena="clearing"] .selected-skill-rules{padding:10px;background:#263d30;border-left:3px solid #e2c68d;margin-bottom:8px;font-size:12px}
+body[data-arena="clearing"] .selected-skill-rules p{margin:4px 0}
+@media(max-height:550px){body[data-arena="clearing"] #inspect{padding:10px;width:94vw;max-height:94dvh}body[data-arena="clearing"] .loadout-tabs img{width:28px;height:28px}body[data-arena="clearing"] .loadout-tile{padding:5px}body[data-arena="clearing"] .loadout-note{font-size:11px;margin:6px 0}}
+body[data-arena="clearing"] nav #help-toggle{min-height:44px} body[data-arena="clearing"] #inspect .dialog-head{background:#152820;box-shadow:none;border-bottom:1px solid #687b60} body[data-arena="clearing"] #inspect #close-inspect{background:#294334;border-color:#788969;box-shadow:none;min-height:44px}
+
+body[data-arena="clearing"] .overlay{align-items:start}
+body[data-arena="clearing"] .battle-recap{text-align:left;border:1px solid #809474;border-radius:8px;padding:10px;background:#172d24;margin:10px 0}
+body[data-arena="clearing"] .battle-recap summary{cursor:pointer;color:#e4cf99;font-size:13px}
+body[data-arena="clearing"] .recap-heroes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+body[data-arena="clearing"] .recap-heroes strong,body[data-arena="clearing"] .recap-heroes small{display:block;font-size:12px}
+body[data-arena="clearing"] .battle-recap p{font-size:12px;margin:5px 0;color:#e4e7d4}
+body[data-arena="clearing"] .battle-recap>small{font-size:10px;color:#b5c4ac}
+body[data-arena="clearing"] .recap-hit{border-left:2px solid #e2aa86;padding-left:6px}
+body[data-arena="clearing"] .loadout-tile.just-equipped{outline:2px solid #e6d299;outline-offset:2px}
+/* Functional silhouettes and one primary effect on the combat hand. */
+body[data-arena="clearing"] .card[data-role]{border-top:3px solid var(--role-color);background:linear-gradient(135deg,color-mix(in srgb,var(--role-color) 18%,#15251e),#11241e)}
+body[data-arena="clearing"] .card .effect-cue{display:block;text-align:center;color:var(--role-color);font:600 11px/1.25 system-ui,sans-serif;white-space:nowrap;letter-spacing:0}
+body[data-arena="clearing"] .card .skill-art{height:40px!important;filter:none!important}
+@media(max-height:550px){body[data-arena="clearing"]:not([data-phase="setup"]) .card{padding:3px 7px;min-height:0}body[data-arena="clearing"] .card .skill-art{height:27px!important}body[data-arena="clearing"] .card b{font-size:12px!important;margin:0!important;letter-spacing:0!important}body[data-arena="clearing"] .card .owner{line-height:11px;min-height:11px;margin-bottom:1px!important}body[data-arena="clearing"] .card .effect-cue{font-size:10px;line-height:13px}}
+@media(orientation:landscape) and (max-height:550px){body[data-arena="clearing"]:not([data-phase="setup"]) main{grid-template-rows:44px minmax(0,1fr) 118px}body[data-arena="clearing"] .card .skill-art{height:32px!important}body[data-arena="clearing"] .card b{line-height:15px!important}body[data-arena="clearing"] .card .effect-cue{line-height:12px}body[data-arena="clearing"] .hand{padding-top:3px!important;padding-bottom:3px!important}}
+@media(orientation:landscape) and (max-height:550px){body[data-arena="clearing"]:not([data-phase="setup"]) .card{height:84px}}
+
+/* Target ownership: fixed team shapes and separate incoming / actual damage channels. */
+body[data-arena="clearing"] .world-unit:not(.enemy){border:1px solid #9aefff;min-width:58px}
+body[data-arena="clearing"] .world-unit.enemy{border-left:2px solid #e99180}
+body[data-arena="clearing"] .world-unit.in-danger{border-color:#ff7180;background:#401b25ee}
+body[data-arena="clearing"] .world-unit.can-block{border-color:#b5ecff;background:#163745ee}
+body[data-arena="clearing"] .world-unit small:empty{display:none}
+.danger-copy{font:bold 11px/1.35 system-ui;color:#ffd3d8;white-space:nowrap;margin-top:2px}
+.can-block .danger-copy{color:#beefff}.danger-copy:empty,.hurt-copy:empty{display:none}
+.hurt-copy{font:bold 16px/1.3 system-ui;color:#fff1c5;text-shadow:0 1px #64242d;white-space:nowrap}
+.world-unit.relay-open::before{content:'✦';position:absolute;right:-10px;top:-10px;background:#16413e;border:1px solid #b5fff0;border-radius:50%;color:#b5fff0;font-size:16px;line-height:20px;width:20px;text-align:center}
+.hero-sigil{position:relative}.hero-index{position:absolute;bottom:-2px;left:-3px;border-radius:50%;width:15px;height:15px;font:bold 11px/15px system-ui;background:#18323b;color:#bcefff;border:1px solid #bcefff;text-align:center}
+.hero-impact{background:#632634;color:#fff1c5;border-radius:4px;padding:1px 3px;font-size:12px}
+body[data-arena="clearing"] .hero-status.threatened:not(.guarded){border:2px solid #ff7180!important}
+body[data-arena="clearing"] .hero-status.guarded{border:2px solid #b5ecff!important}
+@media(max-height:550px){.danger-copy{font-size:10px}.hurt-copy{font-size:14px}body[data-arena="clearing"] .world-unit small{font-size:9px}}
+
+/* Let label avoidance measure the entire shield/health chip instead of a fixed 54px box. */
+body[data-arena="clearing"] .world-unit{width:max-content;max-width:144px;min-width:58px}
+
+/* Minimal battle anchors: names belong to setup/party, poison owns a dedicated persistent badge. */
+body[data-arena="clearing"]{--poison-ink:#f5e7ff;--poison-fill:#41224e;--poison-edge:#d6a6f6}
+body[data-arena="clearing"] .world-unit,body[data-arena="clearing"] .world-unit:not(.enemy),body[data-arena="clearing"] .world-unit.enemy,body[data-arena="clearing"] .world-unit.in-danger,body[data-arena="clearing"] .world-unit.can-block{width:max-content;min-width:14px;max-width:150px;background:none;border:0;padding:0;box-shadow:none}
+body[data-arena="clearing"] .world-unit .unit-name,body[data-arena="clearing"] .world-unit .unit-shield,body[data-arena="clearing"] .world-unit>small{display:none}
+body[data-arena="clearing"] .world-unit.is-setup .unit-name{display:block;font-size:11px;padding:2px 5px;background:#162c21ce;border-radius:4px}
+body[data-arena="clearing"] .world-unit>.unit-health{width:44px;height:4px!important;margin:0 auto;border:0!important;border-radius:2px!important;box-shadow:0 0 0 1px #11231dba;background:#15251cbb}
+body[data-arena="clearing"] .world-unit.is-boss>.unit-health{width:62px;height:5px!important}
+body[data-arena="clearing"] .world-unit.enemy>.unit-health>em{background:linear-gradient(#ffc7a8,#e28373)}
+body[data-arena="clearing"] .world-unit:not(.enemy)>.unit-health{display:none}
+.team-index{display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid #9aefff;border-radius:50%;background:#15333bcc;color:#d0f7ff;font:700 10px/1 system-ui;margin-bottom:2px}
+.team-index:empty{display:none}.unit-readouts{display:flex;align-items:center;justify-content:center;gap:3px}
+.poison-badge{position:relative;display:inline-flex;align-items:center;gap:4px;min-width:42px;height:24px;padding:1px 6px 3px;border-radius:7px;background:var(--poison-fill);border:1px solid var(--poison-edge);box-shadow:0 2px 4px #170d2280;color:var(--poison-ink);margin-top:3px;transform:scale(var(--poison-scale,1));transform-origin:center bottom;overflow:hidden;text-shadow:none}
+.poison-badge[hidden],.state-badge[hidden]{display:none!important}
+.poison-symbol{width:15px;height:19px;flex:none;overflow:visible}
+.poison-count{font:750 16px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.1px}
+.poison-tick{color:#f8dfff;font:bold 12px/1 system-ui;border-left:1px solid #ad77cb;padding-left:4px;margin-left:1px}
+.poison-tick:empty{display:none}
+.poison-clock{position:absolute;bottom:0;left:0;right:0;height:2px;background:#20102b}
+body[data-arena="clearing"] .poison-clock>em{display:block;height:2px;width:var(--poison-progress,0%);background:#dda5ff;box-shadow:0 0 3px #edc6ff}
+.state-badge{display:inline-flex;align-items:center;justify-content:center;color:#fff0ce;font:600 10px/18px system-ui;min-width:18px;padding:0 3px;background:#193026b5;border-radius:7px;margin-top:3px;text-shadow:0 1px 2px #15251d}
+body[data-arena="clearing"] .world-unit.relay-open::before{width:10px;height:10px;left:-10px;right:auto;top:0;border:0;background:none;color:#baffdf;font-size:12px;line-height:10px;text-shadow:0 1px 3px #0b2920}
+body[data-arena="clearing"] .world-unit .danger-copy{display:inline-block;background:#5c2033eb;border:1px solid #ff9aaa;border-radius:5px;padding:2px 4px;margin-top:2px;font-size:11px;color:#ffe3e6}
+body[data-arena="clearing"] .world-unit.can-block .danger-copy{background:#183e50e8;border-color:#a9e5f6;color:#d1f7ff}
+body[data-arena="clearing"] .world-unit .danger-copy:empty{display:none}
+body[data-arena="clearing"] .world-unit .hurt-copy{font-size:14px;background:#263027de;border-radius:5px;padding:2px 4px;margin-top:2px}
+body[data-arena="clearing"] .world-unit .hurt-copy:empty{display:none}
+body[data-arena="clearing"] .world-unit::after{background:#e1dcc673}
+@media(max-height:550px){body[data-arena="clearing"] .world-unit .danger-copy{font-size:10px}.poison-count{font-size:15px}.poison-badge{height:23px}.poison-symbol{width:14px;height:18px}}
+@media(prefers-reduced-motion:reduce){.poison-badge{transform:none}}
+
+/* Future seed additions are not current poison stacks. */
+.poison-future{font:600 10px/1 system-ui;color:#dec8eb;white-space:nowrap}.poison-future:empty{display:none}
+.state-badge.counter-ready{background:#123e35ed;color:#b5ffe3;border:1px solid #74cbb0;font-weight:750}
+.state-badge.empowered{background:#49255ded;color:#f0c8ff;border:1px solid #ce93ef}
+
+/* A stable combat anchor: transient readouts never alter the health bar origin. */
+body[data-arena="clearing"] .world-unit:not(.is-setup){width:62px;min-width:62px;max-width:62px;height:6px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.team-index{position:absolute;left:24px;top:0;margin:0}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.unit-readouts{position:absolute;top:7px;left:50%;width:max-content;transform:translateX(-50%)}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.danger-copy,
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.hurt-copy,
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.forecast-copy{position:absolute;left:50%;width:max-content;transform:translateX(-50%);margin:0}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.danger-copy{top:17px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.hurt-copy{top:36px}
+body[data-arena="clearing"] .world-unit:not(.is-setup)>.forecast-copy{top:35px}
+body[data-arena="clearing"] .world-unit:not(.is-setup):not(.enemy)>.forecast-copy{top:55px}
+
+/* Top HUD only: compact fallback, no new menu or pause lifecycle.
+   Keep the existing objective in #field-note and one clock in .status.
+   This block intentionally does not style portraits, health, damage or world labels. */
+@media(orientation:landscape) and (max-height:550px){
+ body[data-arena="clearing"][data-phase="battle"] main{grid-template-rows:28px minmax(0,1fr) 118px}
+ body[data-arena="clearing"][data-phase="battle"] header{height:28px;min-height:0;padding-left:160px;justify-content:flex-end;min-width:0}
+ body[data-arena="clearing"][data-phase="battle"] header>div{display:none}
+ body[data-arena="clearing"][data-phase="battle"] header nav{height:28px;gap:5px;flex-wrap:nowrap;min-width:0}
+ body[data-arena="clearing"][data-phase="battle"] header nav button,
+ body[data-arena="clearing"][data-phase="battle"] nav #help-toggle{height:28px;min-height:28px;padding:2px 8px;font-size:11px;line-height:20px;white-space:nowrap;border-radius:7px;margin-top:0;margin-bottom:0}
+ body[data-arena="clearing"][data-phase="battle"] header #restart{margin-right:0}
+ body[data-arena="clearing"][data-phase="battle"] header #pause{min-width:94px}
+ body[data-arena="clearing"][data-phase="battle"] .status{height:28px;max-width:155px;min-width:0;gap:8px;margin:0;justify-self:start;align-self:center;font-size:10px;white-space:nowrap}
+ body[data-arena="clearing"][data-phase="battle"] .status #wave{display:none}
+ body[data-arena="clearing"][data-phase="battle"] .status #time{font-variant-numeric:tabular-nums;color:var(--text)}
+}
