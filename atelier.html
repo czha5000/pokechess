@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#263d37"><title>林间交锋 · 美术样板 A</title><link rel="stylesheet" href="atelier.v41-d54f396fcb.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#263d37"><title>林间交锋 · 美术样板 A</title><link rel="stylesheet" href="atelier.v41-9f34e87703.css"></head>
 <body>
 <canvas id="scene" aria-label="林间三维场景中的妙蛙种子和喷火龙"></canvas>
 <div class="vignette" aria-hidden="true"></div>
-<header><div class="location"><span class="leaf-mark">❧</span><div><h1>林间交锋</h1><p>画面样板 A <span>·</span> 静态构图</p></div></div><nav><button id="clean" aria-pressed="false">纯净画面</button><a href="./">返回试玩 <span>↗</span></a></nav></header>
+<header><div class="location"><span class="leaf-mark">❧</span><div><h1>林间交锋</h1><p id="motion-phase">动态样板 · 18 秒攻防演示</p></div></div><nav><button id="motion-pause" aria-label="暂停演示">暂停</button><button id="motion-replay">重播</button><select id="motion-chapter" aria-label="查看动作阶段"><option value="0">查看阶段</option><option value="2.9">蓄力预警</option><option value="3.7">闪避动作</option><option value="4.65">火焰落空</option><option value="7.53">轻击命中</option><option value="10.13">重击命中</option></select><button id="clean" aria-pressed="false">纯净画面</button><button id="motion-record" hidden>导出场景视频</button><a href="./">返回试玩 <span>↗</span></a></nav></header>
+<div id="motion-feedback" hidden></div>
 <div id="loading" role="status"><span class="loading-leaf">❧</span><b>光落在林间</b><span>正在准备场景与角色</span></div>
 <div id="unit-bulbasaur" class="unit-tag ally"><span>妙蛙种子</span><i><em></em></i></div>
 <div id="unit-charizard" class="unit-tag enemy"><span>喷火龙</span><i><em></em></i></div>
 <div class="battle-ui">
  <section class="companion" aria-label="妙蛙种子状态"><div class="portrait"><img src="assets/portraits/bulbasaur.png" alt="妙蛙种子"></div><div><span class="companion-type">草 · 毒</span><strong>妙蛙种子</strong><div class="health-line"><i></i></div><small>150 <span>/ 150</span></small></div></section>
  <section class="hand-area" aria-label="四张手牌视觉样板">
-  <div class="energy"><span><b>6</b><small> / 8</small> 灵能</span><div class="energy-gems" aria-label="6点可用灵能"><i></i><i></i><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small class="hand-note">选择手牌查看设计</small></div>
+  <div class="energy"><span><b>6</b><small> / 8</small> 灵能</span><div class="energy-gems" aria-label="6点演示灵能"><i></i><i></i><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small class="hand-note">自动演示 · 不计入对局</small></div>
   <div class="hand">
    <button class="skill selected" data-card="venom" data-art="needle" aria-pressed="true"><span class="cost">1</span><div class="card-art"></div><div class="card-copy"><b>孢针</b><span>伤害 · 叠毒</span></div></button>
    <button class="skill" data-card="toxinjet" data-art="venom" aria-pressed="false"><span class="cost">2</span><div class="card-art"></div><div class="card-copy"><b>毒液喷射</b><span>集中叠毒</span></div></button>
@@ -18,8 +19,8 @@
    <button class="skill" data-card="blossom" data-art="bloom" aria-pressed="false"><span class="cost">3</span><div class="card-art"></div><div class="card-copy"><b>共生芽</b><span>治疗 · 护盾</span></div></button>
   </div>
  </section>
- <aside class="selection"><span id="selection-type">叠毒起手</span><p id="selection-text">以孢针留下毒层，<br>为后续增殖创造机会。</p><small>美术预览 · 不结算战斗</small></aside>
+ <aside class="selection"><span id="selection-type">叠毒起手</span><p id="selection-text">以孢针留下毒层，<br>为后续增殖创造机会。</p><small>动态演示 · 不计入对局</small></aside>
 </div>
 <button id="restore" hidden>显示界面</button>
-<script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js"}}</script><script type="module" src="atelier.v41-d54f396fcb.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js"}}</script><script type="module" src="atelier.v41-9f34e87703.js"></script>
 </body></html>
