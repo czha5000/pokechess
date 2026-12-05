@@ -43,22 +43,42 @@ const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Flo
 for(let i=0;i<6500;i++){let x=(rand(i+30000)-.5)*22,z=-12+rand(i+40000)*21;const clearing=(x*x/22+z*z/16)<1;if(clearing&&i%12!==0){x=Math.sign(x||1)*(5+rand(i+90000)*5);}dummy.position.set(x,groundHeight(x,z)-.03,z);dummy.rotation.set(0,rand(i+50000)*6.28,(rand(i+60000)-.5)*.4);const scale=.35+rand(i+70000)*.85;dummy.scale.setScalar(scale);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new T.Color().setHSL(.19+rand(i+80000)*.06,.35+rand(i+81000)*.18,.31+rand(i+82000)*.19));}blades.receiveShadow=true;scene.add(blades);
 // Sparse fallen petals and tiny flowers help establish scale around the margins.
 const petalGeo=new T.CircleGeometry(.035,6),petalMat=new T.MeshStandardMaterial({color:'#fff0bc',side:T.DoubleSide,roughness:.8}),petals=new T.InstancedMesh(petalGeo,petalMat,180);for(let i=0;i<180;i++){const side=i%2?1:-1,x=side*(3.8+rand(i+3300)*4),z=-7+rand(i+3400)*12;dummy.position.set(x,groundHeight(x,z)+.08,z);dummy.rotation.set(-Math.PI/2,0,rand(i+3500)*6);dummy.scale.setScalar(.5+rand(i+3600));dummy.updateMatrix();petals.setMatrixAt(i,dummy.matrix);}scene.add(petals);
-// Deliberate on-screen silhouettes, not Pokedex metres. Keep small species readable
-// and budget the dragon's wings as part of its footprint. Always scale uniformly.
-const creatureData=[{id:'bulbasaur',height:1.48,x:-2.5,z:.9,yaw:Math.PI*.28,clip:'001aidle',pose:.15},{id:'charizard',height:2.42,x:2.1,z:-1.1,yaw:-Math.PI*.33,clip:'Battle Idle',pose:.35}];
+// Official Pokedex heights, in metres; one scene unit = one metre for both species.
+// Sources: https://in.portal-pokemon.com/pokedex/0001/ and /0006/.
+// Calibrate from the asset's neutral geometry, never from animated wing extent.
+const creatureData=[{id:'bulbasaur',heightM:.7,x:-2.5,z:.9,yaw:Math.PI*.28,clip:'001aidle',pose:.15},{id:'charizard',heightM:1.7,x:2.1,z:-1.1,yaw:-Math.PI*.33,clip:'Battle Idle',pose:.35}];
+function referenceBounds(model,spec){
+ const bounds=new T.Box3(),point=new T.Vector3(),components=['getX','getY','getZ','getW'];model.updateMatrixWorld(true);
+ model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});
+ model.traverse(o=>{if(!o.isMesh||/fire/i.test(o.name))return;
+  const position=o.geometry.attributes.position,joints=o.geometry.attributes.skinIndex,weights=o.geometry.attributes.skinWeight;
+  // This Charizard asset has wings above its crown even in the neutral geometry.
+  // Use feet-to-crown body height; wings/tail retain their original full proportions.
+  const excluded=spec.id==='charizard'&&o.isSkinnedMesh?o.skeleton.bones.map(b=>/wing|tail/i.test(b.name)):null;
+  for(let i=0;i<position.count;i++){
+   if(excluded&&joints&&weights&&components.some(get=>weights[get](i)>.0001&&excluded[joints[get](i)]))continue;
+   // Apply bind/skin transforms too: Bulbasaur's importer has an armature unit scale
+   // which is cancelled by its skin matrices, but not by a raw geometry AABB.
+   o.getVertexPosition(i,point).applyMatrix4(o.matrixWorld);bounds.expandByPoint(point);
+  }
+ });return bounds;
+}
 for(const spec of creatureData)tasks.push(gltf.loadAsync('./assets/pokemon-v6/'+spec.id+'.glb').then(g=>{const root=new T.Group();scene.add(root);root.add(g.scene);
+ const reference=referenceBounds(g.scene,spec),referenceHeight=reference.max.y-reference.min.y;
+ if(!(referenceHeight>0))throw Error('Invalid neutral height: '+spec.id);
  g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;o.material=o.material.clone();const m=o.material,name=m.name.toLowerCase();m.metalness=0;m.roughness=name.includes('eye')?.28:spec.id==='bulbasaur'?.68:.6;if(m.map){m.map.anisotropy=8;m.map.colorSpace=T.SRGBColorSpace;}if(name.includes('fire')){m.emissive?.set('#fb8527');m.emissiveIntensity=.65;}m.needsUpdate=true;});
  const clip=g.animations.find(a=>a.name.includes(spec.clip));if(clip){const mixer=new T.AnimationMixer(g.scene);mixer.clipAction(clip).play();mixer.setTime(spec.pose);root.userData.mixer=mixer;}
- // Measure the displayed pose; the import/bind pose can have different wing bounds.
+ // Pose bounds are only for centering, ground contact and the overhead label.
+ // They must not change the fixed species scale when wings lift or the body crouches.
  root.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});
- const box=new T.Box3().setFromObject(g.scene,true),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+ const box=new T.Box3().setFromObject(g.scene,true),center=box.getCenter(new T.Vector3());
  g.scene.position.sub(new T.Vector3(center.x,box.min.y,center.z));
- root.scale.setScalar(spec.height/size.y);root.position.set(spec.x,groundHeight(spec.x,spec.z),spec.z);root.rotation.y=spec.yaw;
+ root.scale.setScalar(spec.heightM/referenceHeight);root.position.set(spec.x,groundHeight(spec.x,spec.z),spec.z);root.rotation.y=spec.yaw;
  root.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});
  const grounded=new T.Box3().setFromObject(g.scene,true);root.position.y+=groundHeight(spec.x,spec.z)-grounded.min.y;root.updateMatrixWorld(true);
- // Freeze the overhead anchor with the still pose, independent of wings and labels.
- const labelHeight=groundHeight(spec.x,spec.z)+spec.height+.18;
- models.push({root,spec,labelHeight});
+ const silhouetteHeight=grounded.max.y-grounded.min.y,labelHeight=groundHeight(spec.x,spec.z)+silhouetteHeight+.18;
+ models.push({root,spec,labelHeight,referenceHeight});
+ console.info('Species scale',JSON.stringify({id:spec.id,pokedexHeightM:spec.heightM,referenceHeight,uniformScale:root.scale.x,calibratedHeightM:referenceHeight*root.scale.x,posedSilhouetteHeightM:silhouetteHeight}));
 }));
 // Custom vector card illustrations use distinct silhouettes, not recolored generic circles.
 const illustrations={
