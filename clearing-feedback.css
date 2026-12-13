@@ -360,10 +360,31 @@ body[data-arena=clearing] #battle-controls .energy-track{height:12px}
 body[data-arena=clearing] .energy-track #energy-fill{background:linear-gradient(90deg,#ffcf69 0 12.5%,#88eaca 12.5% 100%);background-size:var(--bar-full,100%) 100%}
 body[data-arena=clearing] #battle-controls .energy-track::before{content:"";position:absolute;inset:0 auto 0 0;width:12.5%;box-shadow:inset 0 0 0 1px #ffd479;z-index:2;pointer-events:none}
 body[data-arena=clearing] #battle-controls .energy-row #energy-budget{display:block!important;flex:0 0 auto;font:700 11px/17px system-ui;color:#ffecb3;white-space:nowrap;margin:0;padding:0 5px;background:#172b20bf;border-radius:5px}
-body[data-arena=clearing] #battle-controls .energy-row:is(.stop-regen,.spend-last) #energy-budget{background:#8b3027;color:#fff4df}
-body[data-arena=clearing] #battle-controls .stop-regen .energy-track{border-color:#ff815d;box-shadow:0 0 5px #fa533c}
+body[data-arena=clearing] #battle-controls .energy-row:is(.slow-regen,.spend-last) #energy-budget{background:#8b3027;color:#fff4df}
+body[data-arena=clearing] #battle-controls .slow-regen .energy-track{border-color:#ff815d;box-shadow:0 0 5px #fa533c}
 body[data-arena=clearing] #hand .card.last-pip .cost{background:#ffad58;color:#5c2515;box-shadow:0 0 0 1px #ffedb8}
 body[data-arena=clearing] #hand .card.poor{filter:saturate(.28) brightness(.62)}
 
 body[data-arena=clearing][data-phase=battle].has-telegraph.is-aiming .instruction{display:none!important}
 body[data-arena=clearing][data-phase=battle].has-telegraph.is-paused #field-note.locked-hit{top:45px}
+
+/* Keep rage, poison and shield independent. Timers never push health bars. */
+body[data-arena=clearing] .threat-meter{
+ position:absolute;top:7px;left:0;width:100%;height:4px;z-index:3;
+ background:#33281ee6;border-radius:2px;box-shadow:0 0 0 1px #271b14bb;--heat:#dfad48
+}
+.threat-meter[hidden]{display:none!important}
+.threat-meter>span{display:block;width:100%;height:100%;transform-origin:left;border-radius:2px;background:var(--heat)}
+body[data-arena=clearing] .threat-meter[data-state=warm]{--heat:#ffda40}
+body[data-arena=clearing] .threat-meter:is([data-state=soon],[data-state=locked]){--heat:#ff702d}
+body[data-arena=clearing] .threat-meter[data-state=locked]{--heat:#ff382d}
+body[data-arena=clearing] .threat-meter[data-kind=chant]{--heat:#e4a1ff}
+.threat-meter svg{
+ display:none;position:absolute;left:calc(100% + 3px);top:-10px;box-sizing:border-box;
+ width:19px;height:19px;padding:2px;border-radius:50%;color:#fff4d7;
+ background:#982c14;box-shadow:0 0 0 1.5px var(--heat),0 1px 5px #4e1606
+}
+.threat-meter[data-kind=chant] svg{background:#5f3279}
+.threat-meter:is([data-state=soon],[data-state=locked]) svg{display:block}
+body[data-arena=clearing] .world-unit.enemy:not(.is-setup)>.forecast-copy{top:15px}
+body[data-arena=clearing] .state-badge.recovering{background:#123f3bea;color:#c7ffe7;border:1px solid #7cd7bc;font-weight:700}

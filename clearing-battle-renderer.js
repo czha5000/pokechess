@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v43-11c2185f8d.js';
+import {woodland,referenceBounds} from './woodland.v44-325c3e13d6.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -163,14 +163,33 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   }
   a.lastAttack=u.attack;
  }
- function actor(u,game){
+ // The strip lives under the health bar; warning icons never resize its anchor.
+ const intentGlyphs={
+  bomb:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>',
+  slam:'<path d="M5 4l7 6 7-6M5 11l7 6 7-6M3 21h18"/>',
+  charge:'<path d="M5 19 19 5M8 5h11v11M4 11l6-6"/>',
+  chant:'<path d="M12 2q0 10 10 10-10 0-10 10 0-10-10-10Q12 12 12 2Z" fill="currentColor"/>'
+ };
+ function showMeter(a,m){
+  const bar=a.meter;
+  if(!m){bar.hidden=true;return;}
+  bar.hidden=false;
+  if(bar.dataset.state!==m.state)bar.dataset.state=m.state;
+  if(bar.dataset.kind!==m.kind){
+   bar.dataset.kind=m.kind;
+   bar.querySelector('svg').innerHTML=intentGlyphs[m.kind]||intentGlyphs.charge;
+  }
+  bar.firstElementChild.style.transform='scaleX('+m.fill+')';
+  bar.setAttribute('aria-label',m.name+' · '+({waiting:'等待目标',cool:'准备中',warm:'即将就绪',soon:'即将出招',locked:'已锁定',recover:'硬直'})[m.state]);
+ }
+ function actor(u,game,meter){
   let a=actors.get(u.id);
   if(!a){const template=templates.get(u.kind);if(!template)return;
    const root=new THREE.Group(),visual=rigged.has(u.kind)?cloneSkeleton(template):template.clone(true),owned=new Set();root.add(visual);scene.add(root);const contact=new THREE.Mesh(footGeo,footMaterial);contact.rotation.x=-Math.PI/2;contact.position.y=.008;root.add(contact);
    visual.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of Array.isArray(o.material)?o.material:[o.material]){m.userData.baseEmission=m.emissive?.clone();m.userData.baseEmissionIntensity=m.emissiveIntensity;owned.add(m);}o.castShadow=true;o.receiveShadow=true;}});
    const hit=new THREE.Mesh(pickGeo,pickMat);hit.position.y=(heights[u.kind]||.7)*.42;hit.scale.set(Math.max(.33,heights[u.kind]*.3),Math.max(.32,heights[u.kind]*.5),.34);root.add(hit);pickTargets.push(hit);
-   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b class="unit-name"></b><span class="team-index"></span><i class="unit-health"><span class="hp-trail"></span><em></em><span class="hp-forecast"></span><span class="shield-segment"></span></i><div class="unit-readouts"><span class="poison-badge" hidden><svg class="poison-symbol" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1C8 5 2 10 2 15a8 8 0 0016 0C18 10 12 5 10 1Z" fill="#d4a4ff" stroke="#f4e4ff" stroke-width="1.4"/><circle cx="7" cy="14" r="1.6" fill="#44204f"/><circle cx="13" cy="14" r="1.6" fill="#44204f"/><path d="M7 18h6" stroke="#44204f" stroke-width="1.5"/></svg><strong class="poison-count"></strong><span class="poison-future"></span><span class="poison-tick"></span><i class="poison-clock"><em></em></i></span><span class="state-badge" hidden></span></div><div class="unit-shield"></div><small></small><div class="danger-copy"></div><div class="hurt-copy"></div><div class="forecast-copy"></div>';labelsRoot.append(el);
-   a={root,visual,owned,hit,el,kind:u.kind,x:u.x,y:u.y,clock:0,gameTime:game.time};
+   const el=document.createElement('div');el.className='world-unit';el.innerHTML='<b class="unit-name"></b><span class="team-index"></span><i class="unit-health"><span class="hp-trail"></span><em></em><span class="hp-forecast"></span><span class="shield-segment"></span><span class="threat-meter" hidden><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg></span></i><div class="unit-readouts"><span class="poison-badge" hidden><svg class="poison-symbol" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1C8 5 2 10 2 15a8 8 0 0016 0C18 10 12 5 10 1Z" fill="#d4a4ff" stroke="#f4e4ff" stroke-width="1.4"/><circle cx="7" cy="14" r="1.6" fill="#44204f"/><circle cx="13" cy="14" r="1.6" fill="#44204f"/><path d="M7 18h6" stroke="#44204f" stroke-width="1.5"/></svg><strong class="poison-count"></strong><span class="poison-future"></span><span class="poison-tick"></span><i class="poison-clock"><em></em></i></span><span class="state-badge" hidden></span></div><div class="unit-shield"></div><small></small><div class="danger-copy"></div><div class="hurt-copy"></div><div class="forecast-copy"></div>';labelsRoot.append(el);
+   a={root,visual,owned,hit,el,meter:el.querySelector('.threat-meter'),kind:u.kind,x:u.x,y:u.y,clock:0,gameTime:game.time};
    if(rigged.has(u.kind)){a.bones=[];a.skeletons=new Set();visual.traverse(o=>{if(o.isBone)a.bones.push(o);if(o.isSkinnedMesh){a.skeletons.add(o.skeleton);o.frustumCulled=false;}});}
    if(clips.has(u.kind)){a.clips=clips.get(u.kind);a.mixer=new THREE.AnimationMixer(visual);}
    actors.set(u.id,a);
@@ -217,13 +236,14 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   payout.style.opacity=tick?String(clamp(tick.life/.25,0,1)):'0';
   if(stacks){effect(u.id+'poison-ground','ring',u.x,u.y,29+3*bump,'#c68bff',.34+.2*bump,.026);if(tick&&!reduced.matches){const pulse=1-tick.life/tick.max;effect(u.id+'poison-tick','ring',u.x,u.y,29+pulse*13,'#d8a7ff',.48*(1-pulse),.029);}}
   // One compact tactical icon beside poison; long names and movement roles live in prebattle intel.
-  const status=u.stun>0?['✴','眩晕']:u.recovery>0?['↺','恢复窗口 '+u.recovery.toFixed(1)+'秒']:(u.exposedUntil||0)>game.time?['!','易伤']:game.active(u.controlTag)?['⌁',u.controlTag.kind==='paralysis'?'麻痹':'牵制']:u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?['◇!','晶甲虚弱']:['◇'+(u.crystalHits||0)+'/4','晶甲：4秒内4次直接命中破甲']):u.trait==='rage'?['↑'+(u.rage||0),'蓄怒：大招伤害随层数提高']:u.regenerating?['✚','正在回生']:u.guardBank>0?['⛨','正在护卫同伴']:null;
+  showMeter(a,meter);
+  const status=u.stun>0?['✴','眩晕']:u.recovery>0?['↺ '+Math.ceil(u.recovery)+'s','硬直 '+u.recovery.toFixed(1)+'秒']:(u.exposedUntil||0)>game.time?['!','易伤']:game.active(u.controlTag)?['⌁',u.controlTag.kind==='paralysis'?'麻痹':'牵制']:u.trait==='crystal'?((u.vulnerableUntil||0)>game.time?['◇!','晶甲虚弱']:['◇'+(u.crystalHits||0)+'/4','晶甲：4秒内4次直接命中破甲']):u.trait==='rage'?['↑'+(u.rage||0),'蓄怒：大招伤害随层数提高']:u.regenerating?['✚','正在回生']:u.guardBank>0?['⛨','正在护卫同伴']:null;
   const counter=game.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>game.time,empowered=game.supportTrial&&(u.empoweredUntil||0)>game.time;
   const link=game.wardLink(u);
   if(link)beam(u.id+'ward-link',{...u,h:.52},{...link,h:.55},'#c17eff',.85,.026);
   const armor=game.shellClosed(u)?['硬甲','技能或持续伤害破甲4秒']:u.kind==='boss'?['破甲 '+Math.ceil(u.openUntil-game.time),'普攻全额伤害']:null;
-  const cue=counter?['↺ '+Math.ceil(u.counterUntil-game.time)+'s','反击：主动技能伤害+25%']:link?['护链'+(empowered?' ↑':''),'直接技能减伤65%']:empowered?['↑25%','下次大招伤害+25%']:status||armor;
-  const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!cue;statusEl.textContent=cue?.[0]||'';statusEl.title=cue?.[1]||'';statusEl.classList.toggle('counter-ready',!!counter);statusEl.classList.toggle('empowered',!!empowered&&!counter);
+  const cue=counter?['↺ '+Math.ceil(u.counterUntil-game.time)+'s','反击：主动技能伤害+25%']:u.recovery>0?status:link?['护链'+(empowered?' ↑':''),'直接技能减伤65%']:empowered?['↑25%','下次大招伤害+25%']:status||armor;
+  const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!cue;statusEl.textContent=cue?.[0]||'';statusEl.title=cue?.[1]||'';statusEl.classList.toggle('counter-ready',!!counter);statusEl.classList.toggle('recovering',u.recovery>0&&!counter);statusEl.classList.toggle('empowered',!!empowered&&!counter&&!(u.recovery>0));
   a.el.querySelector('small').textContent='';
   effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#f19882':'#9aefff',.85);
   if(!u.side&&u.hero!==undefined){const color=incoming?(incoming.loss>0?'#ff566a':'#9be8ff'):'#9aefff';effect(u.id+'ally-inner','ring',u.x,u.y,19,color,.9);beam(u.id+'ally-left',{x:u.x-32,y:u.y-9},{x:u.x-32,y:u.y+9},color,1,.035);beam(u.id+'ally-right',{x:u.x+32,y:u.y-9},{x:u.x+32,y:u.y+9},color,1,.035);}
@@ -272,8 +292,9 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   for(const a of actors.values())a.seen=false;for(const o of effects.values())o.seen=false;for(const el of labels.values())el.seen=false;
   if(ready&&game.wave===0){objective('core',game.core,false,reduced.matches?0:game.time);if(game.phase==='setup')label('core-label','灵核',game.core.x,game.core.y,.7,'heal');}
   if(ready){
+   const meters=game.threatMeters();
    if(game.phase==='setup')game.placed.forEach((p,i)=>{if(p&&game.activeHeroes.includes(i))actor({...window.DeployGame.HEROES[i],...p,id:'setup'+i,hero:i,side:0},game);});
-   else for(const u of game.units.filter(u=>u.hp>0)){if(u.kind==='seal'){objective('seal',u,true,reduced.matches?0:game.time);label('seal',(u.collapsing?'崩解 ':'封印 ')+Math.ceil(u.hp),u.x,u.y,1.01,'gold');}else actor(u,game);}
+   else for(const u of game.units.filter(u=>u.hp>0)){if(u.kind==='seal'){objective('seal',u,true,reduced.matches?0:game.time);label('seal',(u.collapsing?'崩解 ':'封印 ')+Math.ceil(u.hp),u.x,u.y,1.01,'gold');}else actor(u,game,meters.get(u.id));}
   }
   if(game.wave===1){const m=game.mission;effect('objective','ring',m.x,m.y,m.r,'#ffe49f');effect('objective-fill','disk',m.x,m.y,m.r,'#ffe49f',.12);label('objective-label','风眼 '+(game.control||0).toFixed(1)+' / 14s',m.x,m.y,.1,'gold');}
   zone.hidden=true;for(const el of exits)if(el)el.hidden=true;

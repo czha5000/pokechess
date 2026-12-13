@@ -128,9 +128,17 @@ function place(){
 }
 function threatened(u){return !!game.incoming(u,game.arena==='clearing'?0:18);}
 function canBlockWarning(u){const danger=game.incoming(u);return !!danger&&danger.loss<=.01;}
+function dodgeTiming(u){
+ if(game.arena!=='clearing'||!u||u.hp<=0||game.availableEnergy>=1||game.paused||u.stun>0)return '';
+ const hit=game.incoming(u);
+ if(!hit?.loss)return '';
+ const wait=(1-game.availableEnergy)/game.naturalRegen;
+ // Never promise a last-frame escape on the same tick as impact.
+ return wait+1/60<hit.wait?(Math.ceil(wait*10)/10).toFixed(1)+'s 够闪':'回能不及';
+}
 function partyUI(){
  if(dodgeDrag?.portrait)return;
- const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>Math.ceil(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)+':'+Math.ceil(game.incoming(u)?.loss||0)+':'+(u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact.at:'')).join());
+ const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>Math.ceil(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)+':'+dodgeTiming(u)+':'+Math.ceil(game.incoming(u)?.loss||0)+':'+(u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact.at:'')).join());
  if($('party').dataset.key===key)return;$('party').dataset.key=key;
  $('party').innerHTML=HEROES.map((h,i)=>{
   const u=game.mains.find(u=>u.hero===i),dead=u&&u.hp<=0;
@@ -138,7 +146,7 @@ function partyUI(){
   if(!game.activeHeroes.includes(i))return '';
   const danger=game.phase==='battle'&&threatened(u),guarded=danger&&canBlockWarning(u),incoming=game.incoming(u),impact=u?.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact:null;
   const evade=u&&!dead?(danger?game.escapePreview(u.id):game.dodgePreview(u.id,u.x+20,u.y)):null;const ready=evade?.valid;
-  const shortState=game.arena==='clearing'&&u&&!dead?(guarded?'盾可挡':danger?(ready?'点闪 · 1费':game.availableEnergy<1?'缺灵能':'无法闪避'):u.shield>0?Math.ceil(u.hp)+'  ⛨'+Math.ceil(u.shield):Math.ceil(u.hp)+' / '+u.max):state;
+  const shortState=game.arena==='clearing'&&u&&!dead?(guarded?'盾可挡':danger?(ready?'点闪 · 1费':game.availableEnergy<1?(dodgeTiming(u)||'缺灵能'):'无法闪避'):u.shield>0?Math.ceil(u.hp)+'  ⛨'+Math.ceil(u.shield):Math.ceil(u.hp)+' / '+u.max):state;
   return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+h.name+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+shortState+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
  }).join('');
 }
@@ -160,18 +168,18 @@ function ui(){
  $('field-note').textContent=game.wave===1?game.mission.goal+' · '+(game.control||0).toFixed(1)+'/14s':game.mission.goal;
  if(game.arena==='clearing'){
   if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?'击破封印':'守卫灵核';
-  if(opening)$('field-note').textContent=['红圈威胁生命时暂停回能 · 点头像闪避','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
+  if(opening)$('field-note').textContent=['怒气变橙时留费 · 点头像闪避','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
  }
  if(battle)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
  $('formation').hidden=!setup;$('battle-controls').hidden=setup;
  const lockedHit=game.arena==='clearing'&&battle&&intent?.locked&&intent.damage>0;
- const blocked=game.regenBlocked;
+ const slowed=game.regenSlowed;
  document.body.classList.toggle('has-telegraph',!!lockedHit);
  $('field-note').classList.toggle('locked-hit',!!lockedHit);
- $('field-note').classList.toggle('safe-hit',!!lockedHit&&!blocked);
+ $('field-note').classList.toggle('safe-hit',!!lockedHit&&!slowed);
  if(lockedHit){
   const cover=game.mains.some(u=>game.incoming(u));
-  const outcome=blocked?Math.ceil(intent.damage)+' 伤':cover?'盾可挡':'主力安全';
+  const outcome=slowed?Math.ceil(intent.damage)+' 伤':cover?'盾可挡':'主力安全';
   $('field-note').textContent=intent.name+'  '+(Math.ceil(intent.wait*10)/10).toFixed(1)+'s  ·  '+outcome;
  }
  $('intel').hidden=!setup;$('quick').hidden=!setup;$('loadout').hidden=false;$('mission-picker').hidden=!setup;
@@ -191,7 +199,7 @@ function ui(){
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
   $('detail').textContent='敌情：'+game.enemyIntel.map(e=>e.name).join('、')+'。上场 '+game.activeHeroes.length+' 只，每只 4 招，共享 '+game.partyCards.length+' 张牌库；四张随机手牌。';
-  if(game.arena==='clearing')$('detail').textContent=['留 1 费点头像闪避，或用盾挡住红圈。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
+  if(game.arena==='clearing')$('detail').textContent=['敌人血条下是怒气。橙色准星亮起时留 1 费闪避。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
   const key=JSON.stringify(game.placed)+'|'+selected+'|'+game.activeHeroes.join();
   if($('formation').dataset.key!==key){$('formation').dataset.key=key;$('formation').innerHTML=HEROES.map((h,i)=>!game.activeHeroes.includes(i)?'':'<button class="beast '+(selected===i?'selected':'')+'" data-hero="'+i+'" aria-pressed="'+(selected===i)+'"><span class="icon">'+h.icon+'</span><span><b>'+h.name+'</b><small>'+h.desc+' · '+(game.placed[i]?'已就位':'待摆放')+'</small></span></button>').join('');}
  }else{
@@ -207,7 +215,7 @@ function ui(){
    $('detail').textContent=p&&!p.valid?p.reason:p?.approach?p.reason:game.paused?(touchMode?'已暂停，可调整落点；点右上角继续后再确认。':'已暂停，选好落点后按空格继续。'):cardDescription(c,p?.echo)+' · 前摇 '+c.wind+' 秒'+(p?.echo?' · 残响效力 45%':'')+(touchMode?' · 拖到落点松手施放；拖回手牌取消':' · Esc 取消');
   }else{$('hint').textContent=game.paused?'战术暂停 · 可查看手牌':'拖手牌到战场释放';$('detail').textContent='拖角色闪避 · 仅消耗1灵能';}
   if(dodgePreview){$('hint').textContent=dodgePreview.caster?.name+' · 拖动闪避';$('detail').textContent=dodgePreview.valid?'松手仅消耗1灵能 · 无无敌/护盾':dodgePreview.reason;}
- $('energy').textContent=(Math.floor(game.availableEnergy*10)/10).toFixed(1)+' / '+game.maxEnergy+(game.reservedEnergy?'（预留 '+game.reservedEnergy+'）':'');$('energy-fill').style.width=Math.max(0,game.availableEnergy)/game.maxEnergy*100+'%';$('regen').textContent='每'+(1/game.regen).toFixed(1)+'秒 +1';
+ $('energy').textContent=(Math.floor(game.availableEnergy*10)/10).toFixed(1)+' / '+game.maxEnergy+(game.reservedEnergy?'（预留 '+game.reservedEnergy+'）':'');$('energy-fill').style.width=Math.max(0,game.availableEnergy)/game.maxEnergy*100+'%';$('regen').textContent='每'+(1/game.naturalRegen).toFixed(1)+'秒 +1';
  const spend=dodgeDrag?1:mode==='capture'?3:CARDS[game.hand[selected]]?.cost||0;
  $('energy-reserved').style.left=game.availableEnergy/game.maxEnergy*100+'%';$('energy-reserved').style.width=game.reservedEnergy/game.maxEnergy*100+'%';
  $('energy-spend').style.left=Math.max(0,game.availableEnergy-spend)/game.maxEnergy*100+'%';$('energy-spend').style.width=Math.min(spend,game.availableEnergy)/game.maxEnergy*100+'%';
@@ -217,9 +225,9 @@ function ui(){
   const left=game.availableEnergy+refund-spend, budget=$('energy-budget'),row=$('energy').closest('.energy-row');
   const missing=left<0, risk=spend>0&&!dodgeDrag&&left>=0&&left<1;
   row.style.setProperty('--bar-full',game.maxEnergy/Math.max(.01,game.availableEnergy)*100+'%');
-  row.classList.toggle('stop-regen',blocked);
+  row.classList.toggle('slow-regen',slowed);
   row.classList.toggle('spend-last',risk||missing);
-  budget.textContent=missing?'缺 '+Math.ceil(-left)+' 费':dodgeDrag?'闪避 −1':spend?'余 '+Math.floor(left)+(risk?' · 不足闪避':' 费'):blocked?'暂停回能':game.availableEnergy<1?'回能中':'闪避 1 费';
+  budget.textContent=missing?'缺 '+Math.ceil(-left)+' 费':dodgeDrag?'闪避 −1':spend?'余 '+Math.floor(left)+(risk?' · 不足闪避':' 费'):slowed?'回能减半':game.availableEnergy<1?'回能中':'闪避 1 费';
  }
   $('deck-info').textContent='抽 '+game.deck.length+' / 弃 '+game.discard.length+' / 施 '+game.pending.length;
   $('capture').disabled=!battle;$('capture').classList.toggle('selected',mode==='capture');$('capture').setAttribute('aria-pressed',String(mode==='capture'));

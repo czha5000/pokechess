@@ -2,6 +2,8 @@
 'use strict';
 const LANES = [155, 345];
 const ENEMY_CADENCE={basic:3.2,bossBasic:4,openingBasic:1.6,openingBossBasic:2.2,tellGap:5,telegraphsPerBasic:4};
+// Equal ready times use the same stable order as the live cast arbitration.
+const leastRecentCast=(a,b)=>(a.lastSpecialAt??-1)-(b.lastSpecialAt??-1);
 const PLAYER_BASIC_INTERVAL=1.8;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Legacy spell IDs are preserved for saved-build compatibility; displayed names and mechanics are current.
@@ -199,7 +201,7 @@ function validBuild(b){return !!b&&b.version===1&&Array.isArray(b.activeHeroes)&
 class Game {
  constructor({arena = 'bridges',seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
   this.arena=arena;this.seed=seed; this.randomState=seed; this.phase='setup'; this.paused=false;this.pauseSource=null;this.pauseRemaining=12; this.wave=0;
-  this.time=0; this.waveTime=0; this.maxEnergy=8;this.openingEnergy=arena==='clearing'?4:6;this.energy=this.openingEnergy;this.baseRegen=.5;this.regen=this.baseRegen; this.power=1; this.serial=0;
+  this.time=0; this.waveTime=0; this.maxEnergy=8;this.openingEnergy=arena==='clearing'?4:6;this.energy=this.openingEnergy;this.baseRegen=arena==='clearing'?1/2.7:.5;this.regen=this.baseRegen; this.power=1; this.serial=0;
   this.core={id:'core',x:65,y:250,hp:260,max:260,side:0,kind:'core'};
   this.units=[]; this.mains=[]; this.fields=[]; this.effects=[]; this.pending=[];this.orders=[];
   this.activeHeroes=[0,1,2];this.placed=HEROES.map(()=>null); this.loadouts=HEROES.map(h=>h.skills.slice(0,4));
@@ -272,6 +274,8 @@ class Game {
   this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
   const waves=WAVE_PLANS[this.wave];
   this.schedule=waves.map(([t,k,l,x,y])=>({t,k,l,x,y}));
+  // The default formation should see the full orange cue before the opening cast.
+  if(this.arena==='clearing'&&this.wave===0)this.schedule.find(e=>e.k==='boss').x=690;
   if(this.supportTrial)Object.assign(this.schedule.find(e=>e.k==='priest'),{x:620,y:360});
   if(this.arena==='clearing'&&this.wave===2){
    for(const entry of this.schedule)Object.assign(entry,entry.k==='boss'?{x:646,y:352}:{x:858,y:124});
@@ -292,10 +296,11 @@ class Game {
   return {echo,units:echo?this.mains.filter(u=>u.hp>0):alive};
  }
  get reservedEnergy(){return (this.orders||[]).reduce((n,o)=>n+CARDS[o.card].cost,0);}
- // Ground danger drains time, not mana. A full guard or a clean exit restores regeneration immediately.
- get regenBlocked(){
+ // Multiple exposed allies share one penalty. Full cover or a clean exit ends it.
+ get regenSlowed(){
   return this.arena==='clearing'&&this.phase==='battle'&&this.mains.some(h=>h.hp>0&&this.incoming(h)?.loss>0);
  }
+ get naturalRegen(){return this.regen*(this.regenSlowed ? .5 : 1);}
  get availableEnergy(){return this.energy-this.reservedEnergy;}
  skillTargets(c,point){const targets=this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.r);return c.single?targets.sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id)).slice(0,1):targets;}
  meteorTarget(c,point){return this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.centerRadius).sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id))[0];}
@@ -661,6 +666,42 @@ class Game {
   const busy=this.units.find(e=>e.hp>0&&e.special),readyIn=Math.max(u.specialCooldown??2,u.stun||0,u.recovery||0,(this.nextThreatAt||0)-this.time,busy?busy.special.wait+ENEMY_CADENCE.tellGap:0,0);
   return {...spec,actor:u,targetName:target.name||'灵核',targetId:target.id,readyIn,inRange:distance(u,target)<=spec.range,damage:spec.damage*(1+(u.rage||0)*.2)*((u.empoweredUntil||0)>this.time?1.25:1)*(this.activeHeroes.length===2?.85:1)};
  }
+ // Forecast the next slot at current positions. No target locks or AI state changes.
+ // An interrupted cast still owns its reserved interval until nextThreatAt.
+ threatMeters(){
+  const meters=new Map(),queue=[];
+  if(this.phase!=='battle'||this.arena!=='clearing')return meters;
+  let gate=Math.max(0,(this.nextThreatAt||0)-this.time);
+  for(const u of this.units){
+   if(!u.side||u.hp<=0||!(u.atk>0))continue;
+   const spec=u.special||this.enemySpec(u);
+   if(!spec)continue;
+   const meter={kind:spec.kind,name:spec.name,damage:spec.damage>0,fill:0,state:'waiting',eta:null};
+   meters.set(u.id,meter);
+   if(u.special){
+    Object.assign(meter,{state:'locked',fill:1,eta:0});
+    gate=Math.max(gate,u.special.wait+ENEMY_CADENCE.tellGap);
+    continue;
+   }
+   if(u.recovery>0)meter.state='recover';
+   if(u.busy||!this.specialTarget(u,this.target(u,false)))continue;
+   const delay=Math.max(0,u.specialCooldown??2,u.stun||0,u.recovery||0);
+   queue.push({u,spec,meter,delay});
+  }
+  // Only one enemy winds up at a time. A second ready foe waits for the full gap.
+  while(queue.length){
+   queue.sort((a,b)=>Math.max(a.delay,gate)-Math.max(b.delay,gate)||leastRecentCast(a.u,b.u));
+   const {u,spec,meter,delay}=queue.shift();
+   const eta=Math.max(delay,gate);
+   gate=eta+spec.wind+ENEMY_CADENCE.tellGap;
+   if(u.recovery>0||u.stun>0)continue;
+   // Gold in the last 4s, orange for the final 1.6s. Full only on actual lock.
+   meter.eta=eta;
+   meter.fill=Math.min(.98,Math.max(0,1-eta/8));
+   meter.state=eta<=1.6?'soon':eta<=4?'warm':'cool';
+  }
+  return meters;
+ }
  specialTarget(u,t){
   const spec=this.enemySpec(u);if(this.supportTrial&&u.trait==='priest')t=this.supportChantTarget();if(!spec||!t||t.objective||t.hp<=0)return null;
   if(u.trait==='ambush'&&t.kind!=='lure')t=this.mains.filter(h=>h.hp>0&&this.valid(h.x,h.y)&&distance(u,h)<=260).sort((a,b)=>b.range-a.range)[0]||t;
@@ -675,7 +716,7 @@ class Game {
   if(!u.side||!this.enemySpec(u)||!t||t.objective||t.hp<=0)return false;
   if(this.time<(this.nextThreatAt||0)||this.units.some(e=>e.hp>0&&e.special))return false;
   t=this.specialTarget(u,t);if(!t)return false;
-  if(fair){const ready=this.units.filter(v=>v.side&&v.hp>0&&v.atk>0&&!v.special&&!v.busy&&!(v.stun>0)&&!(v.recovery>0)&&(v.specialCooldown??2)<=0&&this.specialTarget(v,this.target(v,false))).sort((a,b)=>(a.lastSpecialAt??-1)-(b.lastSpecialAt??-1));if(ready.length&&ready[0]!==u)return false;}
+  if(fair){const ready=this.units.filter(v=>v.side&&v.hp>0&&v.atk>0&&!v.special&&!v.busy&&!(v.stun>0)&&!(v.recovery>0)&&(v.specialCooldown??2)<=0&&this.specialTarget(v,this.target(v,false))).sort(leastRecentCast);if(ready.length&&ready[0]!==u)return false;}
   const spec=this.enemySpec(u),kind=spec.kind;
   if(distance(u,t)>spec.range)return false;
   const p={...spec,kind,id:'e'+(++this.serial),from:{x:u.x,y:u.y},targetId:t.id,targetName:t.name||'灵核',x:['slam','chant'].includes(kind)?u.x:t.x,y:['slam','chant'].includes(kind)?u.y:t.y,wait:spec.wind};
@@ -883,7 +924,7 @@ class Game {
  step(dt){
   if(this.phase!=='battle'||this.paused||!Number.isFinite(dt)||dt<=0)return;
   this.time+=dt;this.waveTime+=dt;
-  if(!this.regenBlocked)this.energy=Math.min(this.maxEnergy,this.energy+this.regen*dt);
+  this.energy=Math.min(this.maxEnergy,this.energy+this.naturalRegen*dt);
   this.captureCooldown=Math.max(0,this.captureCooldown-dt);
   this.effects.forEach(f=>f.life-=dt);this.effects=this.effects.filter(f=>f.life>0);
   while(this.schedule.length&&this.schedule[0].t<=this.waveTime){const s=this.schedule.shift();const enemy=this.spawn(s.k,s.l);if(Number.isFinite(s.x)&&Number.isFinite(s.y)){enemy.x=s.x;enemy.y=s.y;enemy.lane=s.l;}if(enemyMovement(enemy).leash)enemy.anchor=this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:enemy.x,y:enemy.y};}
