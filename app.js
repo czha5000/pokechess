@@ -25,8 +25,30 @@ function notice(s){toastText=s;toastUntil=performance.now()+2600;}
 const skillDrawings={"sidestep":"<path d=\"M18 72Q40 20 66 42L54 52M66 42L63 27\"/><path d=\"M20 51L30 38M30 76L40 63\"/><ellipse cx=\"73\" cy=\"66\" rx=\"12\" ry=\"18\"/>","tackle":"<path d=\"M12 35H38M8 52H31M17 70H38\"/><path d=\"M40 32L67 24L83 47L75 73L48 76L34 54Z\"/><path d=\"M83 32L92 23M88 54H97M83 74L92 84\"/>","spark":"<path d=\"M13 70L52 30L42 56L86 22L63 66L79 59L57 85\"/><path d=\"M15 36L31 22M12 51L23 40\"/>","fire":"<path d=\"M66 13L73 34L95 35L78 49L84 71L65 58L46 71L51 49L34 35L57 34Z\"/><path d=\"M14 53L38 43M12 72L41 56M28 85L48 68\"/>","meteor":"<path d=\"M10 30L85 44L98 54L85 65L10 78Z\"/><ellipse cx=\"22\" cy=\"54\" rx=\"9\" ry=\"25\"/><path d=\"M85 23V35M85 75V88M64 14L71 30M65 82L70 72\"/>","ember":"<path d=\"M12 62L35 39L49 55L65 39L88 61L72 82L51 66L30 82Z\"/><path d=\"M50 14V32M35 21L40 31M65 21L60 31\"/>","retreat":"<path d=\"M12 73L35 51L27 47L65 19L52 44L76 38L46 81L51 62Z\"/><path d=\"M70 65L90 45M77 78L92 62\"/>","snare":"<path d=\"M18 22L36 40L48 25L62 40L82 22L78 48H22ZM22 56H78L82 82L62 67L48 82L36 67L18 82Z\"/>","waterneedle":"<path d=\"M14 79L35 38L85 17L62 66Z\"/><path d=\"M31 65L72 29M12 46L23 35M50 85L62 73\"/>","tide":"<path d=\"M15 53C15 11 85 11 85 51C85 87 30 87 30 53C30 30 66 30 66 51C66 67 43 67 43 52\"/><path d=\"M13 53L24 43M13 53L5 40\"/>","shell":"<path d=\"M50 14L82 28V52Q77 77 50 89Q23 77 18 52V28Z\"/><path d=\"M24 54Q37 40 50 54T77 54M50 23V45\"/>","spring":"<path d=\"M35 85V39H65V85ZM27 39L50 13L73 39M43 50H57M43 64H57\"/><path d=\"M12 61V79M4 70H20M85 47V65M76 56H94\"/>","rush":"<path d=\"M10 78Q32 36 58 53Q40 25 66 21Q88 18 85 40Q75 59 91 77Z\"/><path d=\"M31 66L70 39M58 39H70V51\"/>","lure":"<circle cx=\"50\" cy=\"27\" r=\"15\"/><path d=\"M50 42V78M23 48H77M50 78L29 91M50 78L72 91M38 16L26 7M63 16L75 7\"/>","needle":"<path d=\"M58 12L29 54H48L37 89L78 40H58Z\"/><path d=\"M16 28L30 35M16 74L27 67\"/>","bolt":"<path d=\"M15 31Q9 14 28 16Q45 1 58 18Q82 8 86 31Z\"/><path d=\"M54 36L34 62H53L41 91L78 54H58L70 36\"/>","gale":"<path d=\"M12 31H64Q85 31 80 16Q74 7 63 16M8 49H78Q100 49 85 66M16 69H51Q75 69 67 86Q56 99 46 83\"/>","flight":"<path d=\"M50 77Q15 74 10 20L37 38L32 20L50 43L68 20L63 38L90 20Q85 74 50 77Z\"/><path d=\"M50 83V96\"/>","mend":"<path d=\"M30 78Q10 41 72 15Q87 68 30 78ZM29 83L68 25M42 58L64 55M47 47V32\"/><path d=\"M77 72V94M66 83H88\"/>","pack":"<path d=\"M8 28L22 39L37 27L44 57L25 77L7 58ZM55 28L68 39L85 27L94 57L74 77L55 58\"/><path d=\"M16 51L23 55M31 51L25 55M64 51L71 55M80 51L73 55\"/>","venom":"<path d=\"M17 82L37 48L77 16L62 55Z\"/><circle cx=\"28\" cy=\"24\" r=\"8\"/><circle cx=\"78\" cy=\"72\" r=\"11\"/><circle cx=\"53\" cy=\"84\" r=\"5\"/>","vine":"<path d=\"M25 91Q7 56 44 49Q84 42 67 11M75 91Q93 56 56 49Q16 42 33 11\"/><path d=\"M28 62L13 65M72 62L87 65M39 36L26 28M60 35L75 27\"/>","blossom":"<path d=\"M50 53C8 48 8 14 36 21L50 40C50 4 86 8 78 33L59 50C94 43 98 81 70 78L52 60C60 92 24 98 22 73Z\"/><circle cx=\"50\" cy=\"53\" r=\"9\"/>","harvest":"<circle cx=\"35\" cy=\"63\" r=\"17\"/><circle cx=\"61\" cy=\"67\" r=\"17\"/><circle cx=\"49\" cy=\"43\" r=\"17\"/><path d=\"M48 26L63 12M67 24Q90 28 86 55L75 42\"/>","grit":"<path d=\"M18 39L40 24L62 34L72 60L48 84L24 70ZM40 24L38 58L24 70M38 58L62 34M38 58L48 84\"/><path d=\"M72 17L86 28L79 40M11 17L20 25\"/>","rockrush":"<circle cx=\"61\" cy=\"52\" r=\"28\"/><path d=\"M50 28L45 53L62 76M45 53L86 43M8 31H29M6 51H23M13 73H31\"/>","shieldstrike":"<path d=\"M50 16L79 28L74 60L57 78L50 57L59 45L46 38L41 16M35 22L18 30L23 64L40 83L37 58L27 50L36 43\"/><path d=\"M68 78L87 92M83 65L96 68\"/>","bulwark":"<path d=\"M9 78L32 29L44 47L60 13L92 78Z\"/><path d=\"M23 78V57L50 68L78 57V78L50 94Z\"/>","thunderwave":"<path d=\"M49 17L32 49H49L40 77L67 40H52L64 17\"/><path d=\"M22 24Q5 48 22 76M78 24Q95 48 78 76\"/>","electroball":"<circle cx=\"50\" cy=\"51\" r=\"27\"/><path d=\"M54 25L36 53H52L43 77L65 47H51L62 25M9 43L21 38M79 66L92 61M40 8L47 19M63 82L68 95\"/>","voltswitch":"<path d=\"M17 34Q48 5 79 32L68 32M79 32L77 18M83 68Q52 97 21 70L33 70M21 70L23 84M55 33L38 53H54L45 72L65 48H51Z\"/>","shadowpin":"<path d=\"M30 17L71 17L61 44L50 86L39 44Z\"/><ellipse cx=\"50\" cy=\"83\" rx=\"31\" ry=\"7\"/>","shadowball":"<circle cx=\"51\" cy=\"52\" r=\"25\"/><path d=\"M20 43Q7 17 37 22M63 23Q92 11 83 43M80 65Q95 90 64 83M36 81Q8 92 20 61\"/><path d=\"M37 48L45 53M63 48L55 53\"/>","hex":"<path d=\"M50 12L86 50L50 88L14 50ZM26 50Q50 25 74 50Q50 75 26 50Z\"/><circle cx=\"50\" cy=\"50\" r=\"9\"/><path d=\"M12 13L24 25M76 76L88 88M12 88L24 76M76 25L88 13\"/>","substitute":"<path d=\"M24 83V43L17 16L40 31H60L83 16L76 43V83L62 74L50 85L38 74Z\"/><path d=\"M34 49H42M58 49H66M39 65L50 70L61 65\"/>"};
 const skillPalette={"water":"#70d8ff","lightning":"#ffe36a","ghost":"#c5a3ff","spore":"#c5a6ed","plant":"#a7ec94","earth":"#efbd8e","wind":"#b5f5dc","wings":"#d4edf9","normal":"#ffe7b1","fox":"#ffe7b1","turtle":"#70d8ff"};
 Object.assign(skillDrawings,{shieldbash:'<path d="M18 20L58 14L70 45L48 80L18 58Z"/><path d="M66 20L86 38L71 44M74 60L92 66M70 79L82 93"/>',toxinjet:'<path d="M15 76L25 40L55 22L72 44L48 75Z"/><circle cx="81" cy="24" r="7"/><circle cx="83" cy="59" r="6"/>',proliferate:'<circle cx="30" cy="54" r="18"/><circle cx="70" cy="34" r="12"/><circle cx="75" cy="73" r="14"/><path d="M49 50L60 40M49 62L59 68M14 19H34M24 9V29"/>',toxinburst:'<circle cx="50" cy="50" r="21"/><path d="M50 5V22M50 78V95M5 50H22M78 50H95M17 17L30 30M70 70L83 83M17 83L30 70M70 30L83 17"/>'});
+skillDrawings.poisonseed='<path d="M48 86Q4 65 44 37Q91 60 48 86Z M44 37Q11 32 14 14Q40 11 44 37Q46 9 79 12Q78 35 44 37Z"/><circle cx="82" cy="56" r="8"/><circle cx="76" cy="80" r="5"/>';
 function skillRole(c){return c.poison||c.poisonGrow||c.poisonBurst||c.harvest?'poison':c.shieldBash||c.shieldStrike?'convert':c.type==='shield'?'guard':['heal','healfield'].includes(c.type)?'heal':c.type==='dash'?'move':c.stun||c.control||c.pull||c.push?'control':['lure','pack'].includes(c.type)?'support':'attack';}
 const roleLook={attack:{color:'#ffbd79',name:'伤害',shape:'<path d="M50 4L94 50L50 96L6 50Z"/>'},guard:{color:'#83dfff',name:'护盾',shape:'<path d="M50 4L90 20V53Q85 81 50 96Q15 81 10 53V20Z"/>'},poison:{color:'#d5a0ff',name:'中毒',shape:'<path d="M50 3Q91 51 88 65Q82 96 50 96Q18 96 12 65Q9 51 50 3Z"/>'},convert:{color:'#ffd667',name:'兑现',shape:'<path d="M8 22H70V8L96 35L70 61V47H8ZM92 78H30V92L4 65L30 39V53H92Z"/>'},heal:{color:'#9befa5',name:'治疗',shape:'<path d="M34 6H66V34H94V66H66V94H34V66H6V34H34Z"/>'},move:{color:'#e9e6ff',name:'位移',shape:'<path d="M10 16L43 50L10 84H50L88 50L50 16Z"/>'},control:{color:'#82bfff',name:'控制',shape:'<path d="M14 8H86V92H14Z"/>'},support:{color:'#a6e6ce',name:'支援',shape:'<circle cx="50" cy="50" r="45"/>'}};
+const illustrations={
+ spark:'<path fill="#ffc456" stroke="#fff3bc" stroke-width="3" d="M20 83 85 26 77 52 154 12 100 77 108 53 65 104 69 69Z"/><path stroke="#ffe39c" stroke-width="4" d="M26 46 59 24M102 102l50-35"/>',
+ fire:'<path stroke="#f8ad67" stroke-width="7" d="M14 96 92 49M34 109l72-44M20 70l63-38"/><path d="m112 10 10 30 34 1-25 21 8 31-28-18-27 19 8-32-24-19 32-3Z" fill="#ffdc70" stroke="#fff5b4" stroke-width="4"/><path fill="#ffffee" d="m113 30 5 17 18 1-15 10 4 17-14-10-14 10 4-17-14-10 19-1Z"/>',
+ meteor:'<path d="M13 106 12 66 160 15 43 109Z" fill="#ff7833"/><path d="M17 102 15 75 160 15 35 103Z" fill="#ffca43"/><path d="M20 86 162 14 31 96Z" fill="#fff8ca"/><g fill="none" stroke="#fff3aa" stroke-width="4" transform="rotate(-28 86 58)"><ellipse cx="79" cy="60" rx="11" ry="41"/><ellipse cx="103" cy="60" rx="8" ry="30"/></g>',
+ ember:'<path d="M90 105Q37 82 44 27L90 12 136 27Q143 82 90 105Z" fill="#65c7ee" stroke="#cdffff" stroke-width="4"/><path d="m55 49 19-4 16 13 16-13 19 4-35 34Z" fill="#e3fff9"/><path fill="#e2fffb" d="m91 20 4 10 10 4-10 4-4 11-4-11-11-4 11-4Z"/>',
+ vine:'<g fill="none" stroke="#a8f3e5" stroke-width="6"><path d="M38 18Q154 90 64 102T101 10M126 108Q41 33 99 24T90 95"/></g><path d="m50 36 3-20 14 29m59 32 17 2-26-27" fill="#e9ffc1"/>',
+ harvest:'<path fill="#a8eba2" d="M83 39Q51 38 54 12Q86 7 89 36Q104 3 132 20Q126 36 83 39"/><g stroke="#ffe7ff" stroke-width="4" fill="#b073e8"><circle cx="69" cy="65" r="22"/><circle cx="112" cy="58" r="21"/><circle cx="93" cy="84" r="22"/></g><path d="M11 97Q112 97 161 18Q140 89 11 97" fill="#fffccd"/>',
+
+ needle:`<path d="M18 105Q74 89 155 22" stroke="#e0f9b1" stroke-width="5" fill="none"/><path d="M49 86Q26 49 82 50Q89 72 49 86M80 65Q76 22 116 34Q117 51 80 65" fill="#9cdb70" stroke="#e7f1aa" stroke-width="2"/><path d="m112 45 43-23-21 42-4-20Z" fill="#fff8c4"/><path d="m28 95 85-49M47 108l76-52" stroke="#b7f1bf" stroke-width="2" opacity=".5"/><circle cx="124" cy="26" r="3" fill="#f5efae"/>`,
+ venom:`<path d="M18 95Q45 21 103 56T164 38" stroke="#d9b6f5" stroke-width="18" stroke-linecap="round" fill="none"/><path d="M22 92Q53 33 103 61T160 44" stroke="#f2d0f6" stroke-width="4" fill="none"/><path d="M115 32q-18-27-22 0a11 11 0 0022 0M153 82q-24-37-30 0a15 15 0 0030 0" fill="#bd8fe6" stroke="#ecd1fa" stroke-width="2"/><circle cx="70" cy="88" r="8" fill="#a7cbe1"/><circle cx="50" cy="27" r="4" fill="#ead0ff"/>`,
+ growth:`<path d="M88 105Q89 64 68 51M88 88q25-49 46-45" fill="none" stroke="#c0d29c" stroke-width="5"/><ellipse cx="69" cy="49" rx="27" ry="20" fill="#b08ad5" stroke="#e3c7f2" stroke-width="2"/><ellipse cx="135" cy="43" rx="18" ry="14" fill="#ab77cd" stroke="#dfb9ee" stroke-width="2"/><ellipse cx="90" cy="22" rx="12" ry="10" fill="#c3a3e5"/><path d="M60 49q10-21 20-5M127 42q7-13 13-4" stroke="#f5e5ff" stroke-width="4" stroke-linecap="round" fill="none"/><path d="m40 67-11 8m100-55 8-9m18 57 12 8" stroke="#c2e6a4" stroke-width="2"/><circle cx="42" cy="31" r="4" fill="#e0f3ac"/>`,
+ bloom:`<path d="M90 112V62" stroke="#a7d99a" stroke-width="5"/><path d="M88 96q-48 0-39-31 34 5 39 31M92 86q35-38 49-16-13 27-49 16" fill="#84c69a" stroke="#bde7ad" stroke-width="2"/><g fill="#f5dbb4" stroke="#fff2cf" stroke-width="2"><ellipse cx="90" cy="35" rx="12" ry="22"/><ellipse cx="73" cy="49" rx="12" ry="22" transform="rotate(-65 73 49)"/><ellipse cx="107" cy="49" rx="12" ry="22" transform="rotate(65 107 49)"/><ellipse cx="79" cy="65" rx="12" ry="20" transform="rotate(-145 79 65)"/><ellipse cx="101" cy="65" rx="12" ry="20" transform="rotate(145 101 65)"/></g><circle cx="90" cy="52" r="12" fill="#e9c969"/><path d="M40 101Q13 47 52 17M139 101q28-54-11-84" stroke="#cbe8d0" stroke-width="2" opacity=".6" fill="none"/>`
+};
+
+function cardPicture(id){
+ const c=CARDS[id],color=roleLook[skillRole(c)].color;
+ const study={venom:'needle',toxinjet:'venom',proliferate:'growth',blossom:'bloom'}[id];
+ const shape=study?illustrations[study]:id==="needle"?null:illustrations[id];
+ const image=shape||'<g transform="translate(40 8) scale(1.04)" fill="'+color+'" fill-opacity=".75" stroke="#fff8d8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+skillDrawings[id]+'</g>';
+ return '<svg class="card-picture" viewBox="0 0 180 120" aria-hidden="true"><path d="M0 97L103 23 26 97 130 0 0 106 M56 120 180 46 114 103 180 81 180 120" fill="'+color+'" opacity=".15"/><path d="m46 30 2 6 6 2-6 2-2 6-2-6-6-2 6-2 M142 75l2 7 7 2-7 2-2 7-2-7-7-2 7-2" fill="#fff6cb"/>'+image+'</svg>';
+}
 function skillArt(id){const c=CARDS[id],look=roleLook[skillRole(c)],color=look.color;return '<svg class="skill-art" viewBox="0 0 100 100" aria-hidden="true"><g fill="'+color+'" fill-opacity=".16" stroke="'+color+'" stroke-opacity=".6" stroke-width="2">'+look.shape+'</g><g transform="translate(14 14) scale(.72)" fill="'+color+'" fill-opacity=".32" stroke="'+color+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">'+skillDrawings[id]+'</g></svg>';}
 skillDrawings.poisonseed='<path d="M50 15C20 25 18 60 50 70C82 60 80 25 50 15Z"/><path d="M50 40V90M50 75L30 62M50 82L72 68"/><circle cx="22" cy="30" r="5"/><circle cx="78" cy="30" r="5"/>';
 function handEffect(c,echo){const s=echo?.45:1,n=v=>Math.round(v*s),d=v=>Math.round(v*s*game.power);if(c.poisonSeed)return '毒 +'+Math.max(1,Math.floor(c.poison*s))+' · 后续+'+(2*Math.max(1,Math.floor(c.poison*s)));if(c.poisonGrow)return '毒 +'+(50*s)+'% · 至少'+Math.max(1,Math.floor(6*s));if(c.poisonBurst)return '立即跳毒 · 留毒';if(c.harvest)return '消耗毒层 → 伤害';if(c.shieldStrike)return '消耗护盾 → 伤害';if(c.shieldBash)return '盾越厚 · 伤越高';if(c.doubleShield)return '叠盾 ×'+(1+s)+' +'+n(c.amount);if(c.type==='shield')return '盾 +'+n(c.amount);if(c.type==='heal')return '治疗 +'+n(c.amount)+(c.allyShield?' / 盾+'+n(c.allyShield):'');if(c.poison)return '毒 +'+Math.max(1,Math.floor(c.poison*s))+'层';if(c.type==='healfield')return '每秒治疗 '+n(c.amount)+' / '+c.life+'秒';if(c.type==='firefield')return '每秒伤害 '+d(c.amount);if(c.type==='lure')return '诱饵 '+n(c.hp)+'生命';if(c.type==='pack')return '召唤 2只';if(c.type==='dash')return '位移'+(c.damage?' / '+d(c.damage)+'伤':c.shield?' / 盾+'+n(c.shield):'');if(c.stun)return '打断 '+(c.stun*s).toFixed(1)+'秒';if(c.control)return '牵制 '+(c.control*s).toFixed(1)+'秒';if(c.centerDamage)return '中心 '+d(c.centerDamage)+' / 溅射 '+d(c.damage);if(c.damage)return (c.single?'单体 ':'范围 ')+d(c.damage)+'伤';return roleLook[skillRole(c)].name;}
@@ -116,7 +138,8 @@ function partyUI(){
   if(!game.activeHeroes.includes(i))return '';
   const danger=game.phase==='battle'&&threatened(u),guarded=danger&&canBlockWarning(u),incoming=game.incoming(u),impact=u?.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact:null;
   const evade=u&&!dead?(danger?game.escapePreview(u.id):game.dodgePreview(u.id,u.x+20,u.y)):null;const ready=evade?.valid;
-  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+h.name+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+state+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
+  const shortState=game.arena==='clearing'&&u&&!dead?(u.shield>0?Math.ceil(u.hp)+'  ⛨'+Math.ceil(u.shield):Math.ceil(u.hp)+' / '+u.max):state;
+  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+h.name+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+shortState+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
  }).join('');
 }
 function ui(){
@@ -135,11 +158,16 @@ function ui(){
  $('wave').textContent=(game.wave+1)+' / 3 · '+game.mission.name;
  $('time').textContent=Math.ceil(game.mission.limit-game.waveTime)+'s';
  $('field-note').textContent=game.wave===1?game.mission.goal+' · '+(game.control||0).toFixed(1)+'/14s':game.mission.goal;
+ if(game.arena==='clearing'){
+  if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?'击破封印':'守卫灵核';
+  if(opening)$('field-note').textContent=['技能破甲 4 秒 · 避开重锤','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
+ }
  if(battle)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
  $('formation').hidden=!setup;$('battle-controls').hidden=setup;
  $('intel').hidden=!setup;$('quick').hidden=!setup;$('loadout').hidden=false;$('mission-picker').hidden=!setup;
  $('tactics').hidden=!setup;$('party-picker').hidden=!setup;$('party-mode').value=String(game.activeHeroes.length);for(let j=0;j<3;j++){const el=$('roster-'+j);el.parentElement.hidden=j>=game.activeHeroes.length;el.value=String(game.activeHeroes[j]??0);for(const option of el.options)option.disabled=game.activeHeroes.includes(+option.value)&&+option.value!==game.activeHeroes[j];}
  document.querySelectorAll('[data-tactic]').forEach(b=>{const on=b.dataset.tactic===game.tactic;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
+ const title=game.arena==='clearing'&&battle?'牌组':'配招面板';if($('loadout').textContent!==title)$('loadout').textContent=title;
  if(setup)$('mission-select').value=String(game.wave);
  $('begin').hidden=!(setup||opening);$('begin').disabled=setup&&(canvas.dataset.ready!=='true'||game.activeHeroes.some(i=>!game.placed[i]));
  $('begin').textContent=opening?(replacements.size?'换 '+replacements.size+' 张并开战 →':'保留起手并开战 →'):'查看起手 →';
@@ -148,9 +176,12 @@ function ui(){
  $('confirm-target').disabled=!touchTargeted||!preview?.valid||game.paused;
  $('confirm-target').textContent=!touchTargeted?'先点战场选择目标':game.paused?'继续战斗后确认':mode==='capture'?'确认捕获 · 3 灵能':'确认施放 · '+(CARDS[game.hand[selected]]?.cost||0)+' 灵能';
  $('toast').textContent=performance.now()<toastUntil?toastText:'';
+ if(opening)$('toast').textContent='';
+ if(game.arena==='clearing'&&battle&&(/已选 |施放 ·|闪避 · 消耗/.test(toastText)||intents.some(i=>i.locked)))$('toast').textContent='';
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
   $('detail').textContent='敌情：'+game.enemyIntel.map(e=>e.name).join('、')+'。上场 '+game.activeHeroes.length+' 只，每只 4 招，共享 '+game.partyCards.length+' 张牌库；四张随机手牌。';
+  if(game.arena==='clearing')$('detail').textContent=['技能命中破甲 4 秒，首领打掉生命会吸盾。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
   const key=JSON.stringify(game.placed)+'|'+selected+'|'+game.activeHeroes.join();
   if($('formation').dataset.key!==key){$('formation').dataset.key=key;$('formation').innerHTML=HEROES.map((h,i)=>!game.activeHeroes.includes(i)?'':'<button class="beast '+(selected===i?'selected':'')+'" data-hero="'+i+'" aria-pressed="'+(selected===i)+'"><span class="icon">'+h.icon+'</span><span><b>'+h.name+'</b><small>'+h.desc+' · '+(game.placed[i]?'已就位':'待摆放')+'</small></span></button>').join('');}
  }else{
@@ -173,7 +204,7 @@ function ui(){
  $('energy-budget').textContent=spend?(game.availableEnergy<spend?'不足 ':'本次 ')+spend+' · 余 '+Math.max(0,game.availableEnergy-spend).toFixed(1):game.reservedEnergy?'斜纹为移动施法预留':'每格 1 灵能';
   $('deck-info').textContent='抽 '+game.deck.length+' / 弃 '+game.discard.length+' / 施 '+game.pending.length;
   $('capture').disabled=!battle;$('capture').classList.toggle('selected',mode==='capture');$('capture').setAttribute('aria-pressed',String(mode==='capture'));
-  $('capture').textContent=game.captureCooldown>0?'捕获冷却 '+game.captureCooldown.toFixed(1)+'s':'捕获 · 3 灵能'+(touchMode?'':' [C]');
+  $('capture').textContent=game.captureCooldown>0?'捕获冷却 '+game.captureCooldown.toFixed(1)+'s':game.arena==='clearing'?'捕获 · 3':'捕获 · 3 灵能'+(touchMode?'':' [C]');
   const hints=game.hand.map((_,i)=>battle?game.comboHint(i):null);
   const handKey=game.orders.map(o=>o.id).join()+'|'+hints.map(h=>h?.text||'').join()+'|'+game.hand.join()+'|'+selected+'|'+Math.floor(game.energy)+'|'+game.phase+'|'+[...replacements].join()+'|'+game.mains.map(u=>u.hp<=0?'dead':u.busy?'busy':'ready').join();
   if(!cardDrag&&$('hand').dataset.key!==handKey){
@@ -182,7 +213,7 @@ function ui(){
     const echo=game.casters(id).echo,replace=replacements.has(i),isSelected=i===selected&&mode==='card';
     const queued=game.orderForSlot(i),locked=false,hint=hints[i];
     const names=game.activeHeroes.filter(j=>game.loadouts[j].includes(id)).map(j=>HEROES[j].name).join(' / ');
-    return '<button data-slot="'+i+'" data-role="'+skillRole(c)+'" style="--role-color:'+roleLook[skillRole(c)].color+'" data-kind="'+c.type+'" '+(locked||!battle&&!opening?'disabled':'')+' aria-pressed="'+(opening?replace:isSelected)+'" class="card '+(hint?'combo-ready ':'')+(queued?'queued ':'')+(isSelected?'selected ':'')+(echo?'echo ':'')+(replace?'replace ':'')+(game.availableEnergy<c.cost?'poor':'')+'"><span class="owner">'+(queued?'待施放 · 点此取消':names)+(echo?' · 残响':'')+(opening&&replace?' · 换掉':'')+'</span><span class="cost">'+c.cost+'</span>'+skillArt(id)+'<b>'+c.name+'</b><span class="effect-cue">'+handEffect(c,echo)+'</span><span class="key">'+(i+1)+'</span></button>';
+    return '<button data-slot="'+i+'" data-role="'+skillRole(c)+'" style="--role-color:'+roleLook[skillRole(c)].color+'" data-kind="'+c.type+'" '+(locked||!battle&&!opening?'disabled':'')+' aria-pressed="'+(opening?replace:isSelected)+'" class="card '+(hint?'combo-ready ':'')+(queued?'queued ':'')+(isSelected?'selected ':'')+(echo?'echo ':'')+(replace?'replace ':'')+(game.availableEnergy<c.cost?'poor':'')+'"><span class="owner">'+(queued?'点按取消':names.includes(' / ')?'共享':names)+(echo?' · 残响':'')+(opening&&replace?' · 换掉':'')+'</span><span class="cost">'+c.cost+'</span>'+(game.arena==='clearing'?cardPicture(id):skillArt(id))+'<b>'+c.name+'</b><span class="effect-cue">'+handEffect(c,echo)+'</span><span class="key">'+(i+1)+'</span></button>';
    }).join('');
   }
  }
@@ -244,11 +275,17 @@ $('party').addEventListener('pointerdown',e=>{
  e.preventDefault();aim={x:u.x,y:u.y};dodgeDrag={id:u.id,pointer:e.pointerId,portrait:true,client:{x:e.clientX,y:e.clientY},moved:false};selected=-1;mode='card';hover=true;hidePicker();$('party').setPointerCapture(e.pointerId);updatePreview();ui();
 });
 $('party').addEventListener('pointermove',e=>{if(!dodgeDrag?.portrait||dodgeDrag.pointer!==e.pointerId)return;aim=point(e);dodgeDrag.moved ||= Math.hypot(e.clientX-dodgeDrag.client.x,e.clientY-dodgeDrag.client.y)>8;updatePreview();});
+function onBattlefield(e,r){
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return false;
+ if(game.arena!=='clearing')return true;
+ const el=document.elementFromPoint(e.clientX,e.clientY);
+ return !el?.closest('.command,.party,header,dialog,.overlay');
+}
 function finishPortraitDodge(e,cancel=false){
  if(!dodgeDrag?.portrait||dodgeDrag.pointer!==e.pointerId)return;
  const drag=dodgeDrag,r=canvas.getBoundingClientRect();dodgeDrag=null;dodgePreview=null;
  if($('party').hasPointerCapture(e.pointerId))$('party').releasePointerCapture(e.pointerId);
- if(!cancel&&drag.moved&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){aim=point(e,true);game.dodge(drag.id,aim.x,aim.y);notice(game.message);}
+ if(!cancel&&drag.moved&&onBattlefield(e,r)){aim=point(e,true);game.dodge(drag.id,aim.x,aim.y);notice(game.message);}
  else if(!cancel&&!drag.moved){game.escape(drag.id);notice(game.message);}
  else if(drag.moved)notice('已取消闪避');
  ui();
@@ -260,20 +297,20 @@ $('hand').addEventListener('pointerdown',e=>{
  if(game.cancelOrder(+b.dataset.slot)){e.preventDefault();ignoreCardClick=performance.now()+400;notice(game.message);selected=-1;hidePicker();ui();return;}
  e.preventDefault();const previousSlot=selected;selected=+b.dataset.slot;mode='card';preview=null;hover=true;
  const choices=game.casters(game.hand[selected]).units;lockedCaster=choices.length===1?choices[0].id:previousSlot===selected&&choices.some(u=>u.id===lockedCaster)?lockedCaster:null;
- hidePicker();cardDrag={pointer:e.pointerId,slot:selected,card:game.hand[selected],x:e.clientX,y:e.clientY,moved:false};
+ hidePicker();cardDrag={at:performance.now(),pointer:e.pointerId,slot:selected,card:game.hand[selected],x:e.clientX,y:e.clientY,moved:false};
  $('hand').setPointerCapture(e.pointerId);ui();if(choices.length>1)showPicker(selected,b.getBoundingClientRect());
 });
 $('hand').addEventListener('pointermove',e=>{
  if(!cardDrag||e.pointerId!==cardDrag.pointer)return;
  cardDrag.moved ||= Math.hypot(e.clientX-cardDrag.x,e.clientY-cardDrag.y)>8;
- if(!lockedCaster&&!picker.hidden)for(const b of picker.querySelectorAll('[data-caster]')){const r=b.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){lockedCaster=b.dataset.caster;b.classList.add('selected');break;}}
+ if(!lockedCaster&&!picker.hidden)for(const b of picker.querySelectorAll('[data-caster]')){const r=b.getBoundingClientRect();if(onBattlefield(e,r)){lockedCaster=b.dataset.caster;b.classList.add('selected');break;}}
  aim=point(e);hover=true;updatePreview();
 });
 function finishDrag(e,cancel=false){
  if(!cardDrag||e.pointerId!==cardDrag.pointer)return;
  const drag=cardDrag;cardDrag=null;ignoreCardClick=performance.now()+400;
  if($('hand').hasPointerCapture(e.pointerId))$('hand').releasePointerCapture(e.pointerId);
- const r=canvas.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+ const r=canvas.getBoundingClientRect(),inside=onBattlefield(e,r);
  if(!cancel&&drag.moved&&inside&&game.hand[drag.slot]===drag.card){aim=point(e);updatePreview();place();}
  else if(drag.moved||cancel){selected=-1;preview=null;notice(cancel?'已取消':'已退回手牌，不消耗灵能');}
  if(drag.moved||cancel)hidePicker();ui();
@@ -293,7 +330,7 @@ canvas.addEventListener('pointerdown',e=>{
  place();
 });
 canvas.addEventListener('pointermove',e=>{aim=point(e);hover=true;if(dodgeDrag&&dodgeDrag.pointer===e.pointerId)dodgeDrag.moved ||=Math.hypot(e.clientX-dodgeDrag.client.x,e.clientY-dodgeDrag.client.y)>8;updatePreview();});
-canvas.addEventListener('pointerup',e=>{if(dodgeDrag&&dodgeDrag.pointer===e.pointerId){const drag=dodgeDrag;dodgeDrag=null;aim=point(e,true);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);if(drag.moved){const r=canvas.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){game.dodge(drag.id,aim.x,aim.y);notice(game.message);}else notice('已取消闪避');}else{game.escape(drag.id);notice(game.message);selected=drag.previous;}dodgePreview=null;ui();return;}if(dragging){aim=point(e);dragging=false;place();}});
+canvas.addEventListener('pointerup',e=>{if(dodgeDrag&&dodgeDrag.pointer===e.pointerId){const drag=dodgeDrag;dodgeDrag=null;aim=point(e,true);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);if(drag.moved){const r=canvas.getBoundingClientRect();if(onBattlefield(e,r)){game.dodge(drag.id,aim.x,aim.y);notice(game.message);}else notice('已取消闪避');}else{game.escape(drag.id);notice(game.message);selected=drag.previous;}dodgePreview=null;ui();return;}if(dragging){aim=point(e);dragging=false;place();}});
 canvas.addEventListener('pointercancel',()=>{dragging=false;dodgeDrag=null;dodgePreview=null;});
 canvas.addEventListener('pointerleave',()=>{if(!dragging&&!dodgeDrag&&!touchMode)hover=false;});
 canvas.addEventListener('contextmenu',e=>{e.preventDefault();selected=-1;mode='card';preview=null;lockedCaster=null;hidePicker();ui();});
@@ -316,7 +353,7 @@ $('party-mode').onchange=e=>{const ids=game.activeHeroes.slice(0,+e.target.value
 for(let j=0;j<3;j++){$('roster-'+j).innerHTML=HEROES.map((h,i)=>'<option value="'+i+'">'+h.name+'</option>').join('');$('roster-'+j).onchange=e=>{const ids=[...game.activeHeroes];ids[j]=+e.target.value;game.setParty(ids);game.quick();selected=-1;ui();};}
 $('quick').onclick=()=>{game.quick();selected=-1;ui();};
 $('begin').onclick=()=>{
- if(game.phase==='setup'&&game.start()){selected=-1;replacements.clear();ui();}
+ if(game.phase==='setup'&&game.start()){toastUntil=0;selected=-1;replacements.clear();ui();}
  else if(game.phase==='opening'&&game.openBattle([...replacements])){selected=-1;replacements.clear();ui();}
 };
 $('pause').onclick=()=>{game.pause();ui();};$('restart').onclick=()=>reset();
@@ -336,15 +373,17 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();aim.x=Math.max(105,Math.min(905,aim.x+(e.key==='ArrowRight'?25:e.key==='ArrowLeft'?-25:0)));aim.y=Math.max(55,Math.min(445,aim.y+(e.key==='ArrowDown'?25:e.key==='ArrowUp'?-25:0)));hover=true;updatePreview();
  }else if(e.target===canvas&&e.key==='Enter'){e.preventDefault();place();}
 });
-document.addEventListener('visibilitychange',()=>{dodgeDrag=null;dodgePreview=null;if(document.hidden&&game.phase==='battle'){game.suspend();ui();}});
+document.addEventListener('visibilitychange',()=>{cardDrag=null;hidePicker();dodgeDrag=null;dodgePreview=null;if(document.hidden&&game.phase==='battle'){game.suspend();ui();}});
 let pauseClock=0;
 function frame(now,delta){const pauseDelta=pauseClock?Math.max(0,(now-pauseClock)/1000):0;pauseClock=now;
  const portrait=touchMode&&innerHeight>innerWidth&&innerWidth<700;
  document.querySelector('main').inert=portrait;
- if(portrait&&game.phase==='battle'){game.suspend();dodgeDrag=null;dodgePreview=null;}
+ if(portrait&&game.phase==='battle'){cardDrag=null;hidePicker();game.suspend();dodgeDrag=null;dodgePreview=null;}
  const dt=Math.min(.06,Math.max(0,delta/1000||0));
  if(!document.hidden&&!portrait&&game.tickPause(pauseDelta)){$('inspect').close();notice(game.message);ui();}
- if(game.phase==='battle'&&!game.paused){acc+=dt;while(acc>=1/60){game.step(1/60);acc-=1/60;}}else acc=0;
+ if(game.phase==='battle'&&!game.paused){
+  const slow=game.arena==='clearing'&&cardDrag&&now-cardDrag.at>150?Math.min(dt*.4,game.pauseRemaining):0;
+  game.pauseRemaining-=slow;acc+=dt-slow;while(acc>=1/60){game.step(1/60);acc-=1/60;}}else acc=0;
  updatePreview();uiTime+=dt;if(uiTime>.1){ui();uiTime=0;}
 }
 ui();

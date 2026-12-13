@@ -191,3 +191,152 @@ body[data-arena="clearing"] .world-unit:not(.is-setup):not(.enemy)>.forecast-cop
  body[data-arena="clearing"][data-phase="battle"] .status #wave{display:none}
  body[data-arena="clearing"][data-phase="battle"] .status #time{font-variant-numeric:tabular-nums;color:var(--text)}
 }
+
+/* Full-bleed clearing. The playable area continues under the transparent controls. */
+body[data-arena=clearing]{
+ --paper:#fff2cd;--pine:#112c28;--rim:#e5d59c;
+ --safe-l:max(10px,env(safe-area-inset-left));--safe-r:max(10px,env(safe-area-inset-right));
+ --deck-h:clamp(68px,18.8dvh,114px);--dock:max(6px,env(safe-area-inset-bottom));
+ --portrait-w:clamp(94px,15vw,142px)
+}
+body[data-arena=clearing]:not([data-phase=setup]) main{
+ display:block;position:relative;width:100%;height:100dvh;max-width:none;padding:0;margin:0;overflow:hidden
+}
+body[data-arena=clearing]:not([data-phase=setup]) main .field:has(#board){
+ position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;margin:0
+}
+body[data-arena=clearing] #board{display:block;width:100%;height:100%;object-fit:fill}
+body[data-arena=clearing]:not([data-phase=setup]) .field::after{
+ content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0d271f55,transparent 15%,transparent 66%,#08231988 89%,#061d18db)
+}
+body[data-arena=clearing]:not([data-phase=setup]) main header,
+body[data-arena=clearing]:not([data-phase=setup]) main .status{
+ position:absolute;z-index:12;top:max(6px,env(safe-area-inset-top));margin:0;padding:0;display:flex;align-items:center;min-height:0;height:32px;width:auto;background:none;border:0;box-shadow:none
+}
+body[data-arena=clearing]:not([data-phase=setup]) main header{right:var(--safe-r);left:auto}
+body[data-arena=clearing]:not([data-phase=setup]) main .status{left:var(--safe-l);color:#fff6d5;text-shadow:0 1px 4px #081f14;font-size:12px;font-weight:700;max-width:none}
+body[data-arena=clearing]:not([data-phase=setup]) :is(header>div,#wave,.teamwork,.footer,#deck-info,#energy-budget,#regen){display:none!important}
+body[data-arena=clearing]:not([data-phase=setup]):not(.is-paused) nav button:not(#pause){display:none}
+body[data-arena=clearing]:not([data-phase=setup]) main header nav button,
+body[data-arena=clearing] #battle-controls #capture{
+ min-height:32px;height:32px;border:1px solid #ece2b655;border-radius:18px;background:#153129e6;color:var(--paper);padding:0 12px;font-size:12px;box-shadow:0 2px 6px #10241828
+}
+body[data-arena=clearing].is-paused main header nav #pause{background:var(--paper);color:#152f26}
+body[data-arena=clearing]:not([data-phase=setup]) #field-note{top:9px;left:50%;transform:translateX(-50%);padding:4px 11px;background:#132a24bf;color:var(--paper);font-size:11px;border:0;white-space:nowrap;border-radius:14px}
+body[data-arena=clearing].is-paused #field-note{display:none}
+body[data-arena=clearing]:not([data-phase=setup]) #party{
+ position:absolute;left:var(--safe-l);bottom:var(--dock);width:var(--portrait-w);height:calc(var(--deck-h) + 20px);margin:0;gap:4px;z-index:10
+}
+body[data-arena=clearing] #party .hero-status{min-height:0;min-width:0;border-radius:12px;background:#112a24c9;padding:2px 5px;border:1px solid #f6e0a742;box-shadow:none;gap:5px;align-items:center}
+body[data-arena=clearing] #party .hero-status.threatened{background:#732e28f5;border-color:#ff9878}
+body[data-arena=clearing] #party .hero-status.guarded{background:#184e57e8;border-color:#b6efff}
+body[data-arena=clearing] #party .hero-copy em,body[data-arena=clearing] #party .hero-impact{display:none}
+body[data-arena=clearing] #party .hero-copy b{font-size:11px}
+body[data-arena=clearing] #party .hero-copy small{font-size:10px;color:#e8ecd8}
+body[data-arena=clearing] #party .hero-sigil{width:30px;min-width:25px;height:30px}
+body[data-arena=clearing] #party .hero-health{display:none}
+body[data-arena=clearing]:not([data-phase=setup]) main .command{
+ position:absolute;z-index:9;bottom:var(--dock);left:calc(var(--safe-l) + var(--portrait-w) + 10px);right:calc(var(--safe-r) + 82px);height:auto;max-width:760px;margin:0 auto;background:none;border:0;box-shadow:none;padding:0;display:block;overflow:visible
+}
+body[data-arena=clearing]:not([data-phase=setup]) #battle-controls{display:block;height:auto}
+body[data-arena=clearing] #battle-controls .energy-row{position:relative;margin:0 0 3px;display:flex;gap:8px;color:#fff7d3;font-size:11px;line-height:17px;height:18px;min-height:0;padding:0;text-shadow:0 1px 3px #001b16;background:none;border:none}
+body[data-arena=clearing] #energy{color:#fffde7;font-variant-numeric:tabular-nums}
+body[data-arena=clearing] .energy-row .energy-track{height:10px;background:#122c29b8;border-radius:3px;border:1px solid #f2e5be77}
+body[data-arena=clearing] #energy-fill{background:linear-gradient(#e6ffe5,#60dabb)}
+body[data-arena=clearing] #battle-controls #capture{position:absolute;right:-78px;top:calc(var(--deck-h) * .45);width:71px;height:41px;min-height:40px;padding:0 5px;font-size:11px}
+body[data-arena=clearing] #battle-controls #capture.selected{background:#ecda9d;color:#192725}
+body[data-arena=clearing] #hand.hand{margin:0;gap:7px;background:none;border:0;box-shadow:none;padding:0!important;height:var(--deck-h);min-height:0}
+body[data-arena=clearing] #hand .card{
+ position:relative;isolation:isolate;overflow:hidden;display:block;min-width:0;min-height:0;height:100%;padding:0;border:1px solid #f6eabf;border-radius:8px;
+ color:#172e27;background:radial-gradient(ellipse at 50% 18%,color-mix(in srgb,var(--role-color) 43%,#193632),#112925 93%);
+ box-shadow:0 3px 7px #07211966;text-shadow:none
+}
+body[data-arena=clearing] #hand .card::before{content:"";display:block;position:absolute;top:auto;bottom:0;left:0;right:0;width:auto;height:29px;border:0;background:linear-gradient(110deg,#fef7db,#ece7c8);border-radius:0}
+body[data-arena=clearing] #hand .card-picture{position:absolute;top:-6px;left:0;width:100%;height:calc(100% - 19px);clip-path:inset(4px 0);filter:drop-shadow(0 2px 2px #091e1f77)}
+body[data-arena=clearing] #hand .card .owner{position:absolute;right:3px;top:4px;left:auto;max-width:43%;margin:0!important;padding:1px 3px;color:#fff7d3;background:#0f2924aa;border-radius:4px;font:500 9px/12px system-ui;white-space:nowrap}
+body[data-arena=clearing] #hand .card .cost{position:absolute;left:4px;top:4px;right:auto;width:22px;height:22px;border-radius:50%;background:#fff1c4;color:#19382e;font:800 15px/22px system-ui;text-align:center;border:none;box-shadow:0 2px 6px #0c241b55;text-shadow:none}
+body[data-arena=clearing] #hand .card b,body[data-arena=clearing] #hand .card .effect-cue{position:absolute;left:2px;right:2px;top:auto;bottom:14px;font:800 12px/15px system-ui;color:#132d24;letter-spacing:0;text-shadow:none;text-align:center;margin:0!important;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-arena=clearing] #hand .card .effect-cue{bottom:1px;color:#40554c;font:600 10px/13px system-ui}
+body[data-arena=clearing] #hand .card.poor{filter:saturate(.45) brightness(.78);opacity:1}
+body[data-arena=clearing] #hand .card.poor .cost{background:#ffc2ad}
+body[data-arena=clearing] #hand .card.combo-ready{box-shadow:0 0 0 2px #aeffb6,0 0 13px #79fdaf99}
+body[data-arena=clearing] #hand .card:is(.replace,.selected,.queued){outline:3px solid #ffd06a;transform:translateY(-4px)}
+body[data-arena=clearing] #hand .card.replace .owner,body[data-arena=clearing] #hand .card.queued .owner{max-width:80%;color:#ffda7c;background:#312312}
+body[data-arena=clearing][data-phase=battle] .instruction{display:none!important}
+body[data-arena=clearing][data-phase=battle].is-aiming .instruction{position:fixed;top:7px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);display:flex!important;background:#152e27e8;border-radius:14px;width:max-content;max-width:60vw;padding:5px 12px;pointer-events:none}
+body[data-arena=clearing][data-phase=battle].is-aiming :is(#coop-preview,#detail,#field-note){display:none!important}
+body[data-arena=clearing][data-phase=opening] .instruction{position:absolute;bottom:calc(100% + 4px);left:0;right:0;display:flex;align-items:center;justify-content:space-between;border-radius:10px;padding:3px 8px;background:#112a24d9;pointer-events:auto;margin:0}
+body[data-arena=clearing][data-phase=opening] #begin{height:32px;min-height:30px;padding:4px 10px;font-size:12px}
+body[data-arena=clearing] #toast{bottom:calc(var(--deck-h) + var(--dock) + 30px);pointer-events:none}
+body[data-arena=clearing]:is([data-phase=victory],[data-phase=reward],[data-phase=defeat]) :is(.command,#party,header,.status,#field-note){display:none!important}
+body[data-arena=clearing] #overlay{z-index:22;padding:10px;align-items:safe center}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.unit-health{display:block!important;height:5px!important;width:50px;overflow:visible}
+body[data-arena=clearing] .world-unit:not(.is-setup).is-boss>.unit-health{width:72px;margin-left:-5px}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.team-index{display:none}
+body[data-arena=clearing] .world-unit .unit-health>em{border-radius:3px}
+body[data-arena=clearing] .shield-segment{position:absolute;z-index:4;bottom:6px;left:0;height:4px;border-radius:2px;background:#86edff;box-shadow:0 0 0 1px #144457}
+body[data-arena=clearing] .in-danger .hp-forecast{background:#fa523f;z-index:4}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.unit-readouts{top:auto;bottom:9px;gap:2px}
+body[data-arena=clearing] .world-unit.shielded>.unit-readouts{bottom:12px}
+body[data-arena=clearing] .world-unit .poison-badge{height:19px;min-width:0;padding:0 4px 2px;gap:2px}
+body[data-arena=clearing] .world-unit .poison-symbol{width:11px;height:14px}
+body[data-arena=clearing] .world-unit .poison-count{font-size:13px}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.danger-copy{top:auto;bottom:11px;white-space:nowrap}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.hurt-copy{top:7px;white-space:nowrap}
+body[data-arena=clearing] .world-unit.in-danger>.hurt-copy{display:none}
+body[data-arena=clearing] .world-unit:not(.is-setup)>.forecast-copy{top:9px;white-space:nowrap}
+body[data-arena=clearing] .world-unit:has(.forecast-copy:not(:empty))>.hurt-copy{display:none}
+body[data-arena=clearing] .state-badge{margin:0;background:#1c3229df;line-height:16px;font-size:10px}
+body[data-arena=clearing] .world-threat{font:bold 12px/16px system-ui;border-radius:13px;padding:3px 8px;white-space:nowrap}
+@media(max-width:720px){
+ body[data-arena=clearing]{--portrait-w:88px}
+ body[data-arena=clearing]:not([data-phase=setup]) main .command{right:calc(var(--safe-r) + 66px);left:calc(var(--safe-l) + var(--portrait-w) + 6px)}
+ body[data-arena=clearing] #battle-controls #capture{width:60px;right:-65px}
+ body[data-arena=clearing] #hand.hand{gap:5px}
+ body[data-arena=clearing] #hand .card .owner{font-size:8px;padding:1px}
+ body[data-arena=clearing] #party .hero-sigil{width:24px}
+}
+
+body[data-arena=clearing] .shield-segment{box-shadow:none;filter:drop-shadow(0 1px 1px #173952)}
+body[data-arena=clearing] .world-unit:not(.enemy) .unit-health>em{background:linear-gradient(#dbffed,#5de2bc)}
+body[data-arena=clearing] .world-unit.enemy .unit-health>em{background:linear-gradient(#ffd3ae,#fc7966)}
+body[data-arena=clearing] #hand .card .cost,body[data-arena=clearing] #hand .card .owner{z-index:2}
+body[data-arena=clearing] #hand .card[data-role=attack]{background:radial-gradient(ellipse at 50% 28%,#a96032,#532f2e 92%)}
+body[data-arena=clearing] #hand .card[data-role=poison]{background:radial-gradient(ellipse at 50% 28%,#82579e,#302249 92%)}
+body[data-arena=clearing] #hand .card[data-role=guard]{background:radial-gradient(ellipse at 50% 28%,#327fa4,#15304a 92%)}
+body[data-arena=clearing] #hand .card[data-role=control]{background:radial-gradient(ellipse at 50% 28%,#2f8591,#123744 92%)}
+body[data-arena=clearing] #hand .card[data-role=convert]{background:radial-gradient(ellipse at 50% 28%,#ad8a37,#593d1f 92%)}
+body[data-arena=clearing] main header nav #help-toggle{background:#153129ec;border:1px solid #ece2b655;color:var(--paper);border-radius:22px}
+body[data-arena=clearing][data-phase=opening] main header{display:none}
+body[data-arena=clearing] .field .world-labels{z-index:4}
+body[data-arena=clearing] #board{border-radius:0}
+body[data-arena=clearing] .card .effect-cue{font-variant-numeric:tabular-nums}
+body[data-arena=clearing] #party .hero-copy small{white-space:nowrap}
+body[data-arena=clearing] #hand .card[data-role=heal]{background:radial-gradient(ellipse at 50% 28%,#438260,#173a36 92%)}
+body[data-arena=clearing] #hand .card[data-role=support]{background:radial-gradient(ellipse at 50% 28%,#507a83,#253551 92%)}
+body[data-arena=clearing] #hand .card.queued .owner,body[data-arena=clearing] #hand .card.replace .owner{opacity:1}
+
+/* Shared preparation and camp palette. */
+body[data-arena=clearing][data-phase=setup]{background:radial-gradient(ellipse at top left,#294737,#102920 60%,#091d18)}
+body[data-arena=clearing][data-phase=setup] .command,body[data-arena=clearing] #sheet{
+ background:linear-gradient(140deg,#213e31,#132d26);border:1px solid #c3b78b70;border-radius:16px;box-shadow:0 8px 26px #06180f50;scrollbar-color:#85977a transparent
+}
+body[data-arena=clearing] :is(#tactics,#sheet .choices) button{
+ background:linear-gradient(145deg,#365743,#264337);border:1px solid #96b09577;color:#efeacc;border-radius:10px;box-shadow:inset 0 1px #faf5cc1a
+}
+body[data-arena=clearing] #tactics button.selected{background:#c8dfaf;color:#192e25;border-color:#f9f6ce}
+body[data-arena=clearing] #sheet .choices button:hover{background:#416552;border-color:#ffe8ae}
+body[data-arena=clearing] #sheet .choices small{color:#d6e2ce}
+body[data-arena=clearing] #sheet h2{color:#f7e6ba}
+body[data-arena=clearing] #sheet .choices b{color:#ffe4ab}
+body[data-arena=clearing] #sheet{width:min(92vw,840px);max-height:none}
+body[data-arena=clearing] #party-picker label:first-child{display:none}
+body[data-arena=clearing] .world-unit:not(.is-setup).shielded .shield-segment{box-shadow:0 0 0 1px #334c53}
+body[data-arena=clearing][data-phase=opening] #toast{display:none}
+body[data-arena=clearing]:not([data-phase=setup]) #party .hero-status{touch-action:none}
+@media(orientation:landscape) and (max-height:550px){
+ body[data-arena=clearing] #sheet{padding:14px}
+ body[data-arena=clearing] #sheet h2{font-size:20px}
+ body[data-arena=clearing] #sheet p{margin:5px 0;font-size:12px}
+ body[data-arena=clearing] #sheet .choices button{padding:8px}
+}
