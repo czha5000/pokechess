@@ -199,7 +199,7 @@ function validBuild(b){return !!b&&b.version===1&&Array.isArray(b.activeHeroes)&
 class Game {
  constructor({arena = 'bridges',seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
   this.arena=arena;this.seed=seed; this.randomState=seed; this.phase='setup'; this.paused=false;this.pauseSource=null;this.pauseRemaining=12; this.wave=0;
-  this.time=0; this.waveTime=0; this.maxEnergy=8;this.energy=6; this.regen=.5; this.power=1; this.serial=0;
+  this.time=0; this.waveTime=0; this.maxEnergy=8;this.openingEnergy=arena==='clearing'?4:6;this.energy=this.openingEnergy;this.baseRegen=.5;this.regen=this.baseRegen; this.power=1; this.serial=0;
   this.core={id:'core',x:65,y:250,hp:260,max:260,side:0,kind:'core'};
   this.units=[]; this.mains=[]; this.fields=[]; this.effects=[]; this.pending=[];this.orders=[];
   this.activeHeroes=[0,1,2];this.placed=HEROES.map(()=>null); this.loadouts=HEROES.map(h=>h.skills.slice(0,4));
@@ -220,7 +220,7 @@ class Game {
  supportChantTarget(){const boss=this.supportBoss();return boss&&(boss.empoweredUntil||0)<=this.time?boss:null;}
  openCounterWindow(u){u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
- get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['近战重锤','守点重锤 / 远程焰弹','远程烈焰'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
+ get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['远程焰弹','守点重锤 / 远程焰弹','远程烈焰'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
  applyBuild(b){if(this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
  get partyCards(){return this.activeHeroes.flatMap(i=>this.loadouts[i]);}
@@ -255,11 +255,11 @@ class Game {
   if(this.phase!=='setup'||this.activeHeroes.some(i=>!this.placed[i]||this.loadouts[i].length!==4||new Set(this.loadouts[i]).size!==4||this.loadouts[i].some(id=>!canLearn(i,id))))return false;
   this.mains=this.activeHeroes.map(i=>{
    const p=this.placed[i];
-   const max=this.journeyMax(i),u=this.unit({...HEROES[i],hp:max,hero:i},p.x,p.y);u.hp=this.journeyHP(i);return u;
+   const max=this.journeyMax(i),u=this.unit({...HEROES[i],hp:max,hero:i},p.x,p.y);u.hp=this.journeyHP(i);if(this.arena==='clearing')u.range=Math.max(120,u.range);return u;
   });
   this.units=[...this.mains];this.fields=[];this.effects=[];this.pending=[];this.orders=[];this.discard=[];this.coopEvents=[];this.coopSeen.clear();
   this.deck=this.shuffle(this.partyCards);this.hand=this.deck.splice(0,4);
-  this.phase='opening';this.mulliganUsed=false;this.waveTime=0;this.energy=6;this.control=0;
+  this.phase='opening';this.mulliganUsed=false;this.waveTime=0;this.energy=this.openingEnergy;this.control=0;
   this.core.hp=this.core.max;this.captureCooldown=0;this.nextThreatAt=0;this.seal=null;
   this.message='最多选择两张换掉，或直接保留。确认后立刻开战。';return true;
  }
@@ -272,6 +272,7 @@ class Game {
   this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
   const waves=WAVE_PLANS[this.wave];
   this.schedule=waves.map(([t,k,l,x,y])=>({t,k,l,x,y}));
+  if(this.supportTrial)Object.assign(this.schedule.find(e=>e.k==='priest'),{x:620,y:360});
   if(this.arena==='clearing'&&this.wave===2){
    for(const entry of this.schedule)Object.assign(entry,entry.k==='boss'?{x:646,y:352}:{x:858,y:124});
   }
@@ -291,6 +292,10 @@ class Game {
   return {echo,units:echo?this.mains.filter(u=>u.hp>0):alive};
  }
  get reservedEnergy(){return (this.orders||[]).reduce((n,o)=>n+CARDS[o.card].cost,0);}
+ // Ground danger drains time, not mana. A full guard or a clean exit restores regeneration immediately.
+ get regenBlocked(){
+  return this.arena==='clearing'&&this.phase==='battle'&&this.mains.some(h=>h.hp>0&&this.incoming(h)?.loss>0);
+ }
  get availableEnergy(){return this.energy-this.reservedEnergy;}
  skillTargets(c,point){const targets=this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.r);return c.single?targets.sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id)).slice(0,1):targets;}
  meteorTarget(c,point){return this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.centerRadius).sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id))[0];}
@@ -635,11 +640,17 @@ class Game {
   this.effects.push({kind:p.card,x:p.x,y:p.y,r:c.r,life:.45,max:.45});
  }
  enemySpec(u){
-  if(this.supportTrial&&u.kind==='boss'){
-   const target=this.target(u,false);
-   if(target&&!target.objective&&distance(target,this.mission)>165)return {kind:'bomb',name:'守区焰弹',wind:2.5,range:350,r:58,damage:48,cooldown:9};
+  // A real, stationary ground target. Only the support encounter keeps a point-blank slam.
+  if(this.arena==='clearing'){
+   if(u.kind==='boss'){
+    const t=this.target(u,false);
+    if(this.supportTrial&&t&&!t.objective&&distance(t,this.mission)<=165)
+     return {kind:'slam',name:'重锤砸地',wind:2.7,range:75,r:78,damage:48,cooldown:9};
+    return {kind:'bomb',name:['焰弹','守区焰弹','烈焰爆发'][this.wave],wind:2.8,range:350,r:80,damage:this.wave===2?70:48,cooldown:9};
+   }
+   if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.6,range:305,r:74,damage:32,cooldown:10};
+   if(u.kind==='archer'&&!u.trait)return {kind:'bomb',name:'延迟轰炸',wind:2.6,range:305,r:74,damage:36,cooldown:10};
   }
-  if(this.arena==='clearing'&&u.kind==='boss'&&this.wave===2)return {kind:'bomb',name:'烈焰爆发',wind:2.6,range:315,r:61,damage:70,cooldown:9};
   if(this.supportTrial&&u.trait==='priest')return {kind:'chant',name:'共鸣吟唱',wind:3,range:420,r:180,damage:0,cooldown:14};if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.4,range:260,r:48,damage:32,cooldown:10};const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
  enemyIntent(u){
   if(!u?.side||u.hp<=0)return null;const spec=this.enemySpec(u);if(!spec)return null;
@@ -707,7 +718,8 @@ class Game {
    const attacker=this.retaliationTarget(u);if(attacker)return attacker;
   }
   const candidates=enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b));
-  if(candidates[0]&&distance(u,candidates[0])<(u.side?235:310))return candidates[0];
+  const sight=this.arena==='clearing'&&!this.supportTrial&&u.side&&(u.kind==='boss'||u.kind==='archer'||u.trait==='crystal')?350:235;
+  if(candidates[0]&&distance(u,candidates[0])<(u.side?sight:310))return candidates[0];
   if(u.side){if(this.wave===1)return {...this.mission,objective:true};return this.core;}
   if(this.wave===1)return {...this.mission,objective:true};
   if(this.wave===2)return this.seal;
@@ -720,7 +732,7 @@ class Game {
   return {id:p.id,wait:p.wait,damage,shield:Math.min(shield,damage),loss:Math.max(0,damage-shield)};
  }
  enemyMove(u,t,dt){
-  if(!t)return;const m=this.arena==='clearing'&&this.wave===2&&u.kind==='boss'?ENEMY_MOVEMENT.ranged:enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
+  if(!t)return;const m=this.arena==='clearing'&&!this.supportTrial&&u.kind==='boss'?ENEMY_MOVEMENT.ranged:enemyMovement(u);u.anchor??=m.leash&&this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:u.x,y:u.y};
   if(u.special||u.stun>0||u.recovery>0||u.hold||u.busy)return;
   if(u.kind==='boss'&&this.arena!=='clearing'&&(u.specialCooldown||0)>0)return;
   if(this.supportTrial&&u.kind==='boss'&&(t.objective||distance(t,this.mission)>165||distance(u,this.mission)>196)){
@@ -819,18 +831,19 @@ class Game {
  }
  choose(id){
   if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!RELICS.some(r=>r.id===id))return false;
-  this.relics.push(id);if(id==='power')this.power=1.2;this.regen=(this.relics.includes('flow')?.625:.5)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
+  this.relics.push(id);if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
  }
  leaveCamp(){
   this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
   this.hand=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
   this.message='下一关 · '+this.mission.goal+'。损血保留，可调整阵型与配招。';return true;
  }
+ get dodgeRange(){return this.arena==='clearing'?115:85;}
  escapePreview(id){
   const u=this.mains.find(u=>u.id===id),hazards=this.units.filter(e=>e.hp>0&&e.side&&e.special?.damage>0).map(e=>e.special);
   if(!u||!hazards.some(p=>this.specialContains({...p,r:p.r+18},u)))return {valid:false,reason:'当前没有需要避开的预警。'};
   let failure=null;
-  for(const radius of [85,60,40,20])for(let i=0;i<32;i++){
+  for(const radius of [this.dodgeRange,85,60,40,20])for(let i=0;i<32;i++){
    const a=Math.PI+i*Math.PI/16,p=this.dodgePreview(id,u.x+Math.cos(a)*radius,u.y+Math.sin(a)*radius);
    if(!p.valid){failure=p;continue;}
    if(hazards.every(h=>!this.specialContains({...h,r:h.r+18},p)))return p;
@@ -841,7 +854,7 @@ class Game {
  dodgePreview(id,x,y,preferredSlot){
   const u=this.mains.find(u=>u.id===id);if(!u||u.hp<=0)return {valid:false,reason:'角色已离场。'};
   const slot=-1,echo=false;
-  const range=85*(echo?.7:1);if(!Number.isFinite(x)||!Number.isFinite(y))return {valid:false,reason:'无效落点。',caster:u,x:u.x,y:u.y};
+  const range=this.dodgeRange*(echo?.7:1);if(!Number.isFinite(x)||!Number.isFinite(y))return {valid:false,reason:'无效落点。',caster:u,x:u.x,y:u.y};
   const d=distance(u,{x,y}),scale=d>range?range/d:1,point={x:u.x+(x-u.x)*scale,y:u.y+(y-u.y)*scale};let reason='';
   const ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+CARDS[o.card].cost,0);
   if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<1)reason='闪避需要1点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点必须是陆地或桥面。';
@@ -869,7 +882,8 @@ class Game {
  }
  step(dt){
   if(this.phase!=='battle'||this.paused||!Number.isFinite(dt)||dt<=0)return;
-  this.time+=dt;this.waveTime+=dt;this.energy=Math.min(this.maxEnergy,this.energy+this.regen*dt);
+  this.time+=dt;this.waveTime+=dt;
+  if(!this.regenBlocked)this.energy=Math.min(this.maxEnergy,this.energy+this.regen*dt);
   this.captureCooldown=Math.max(0,this.captureCooldown-dt);
   this.effects.forEach(f=>f.life-=dt);this.effects=this.effects.filter(f=>f.life>0);
   while(this.schedule.length&&this.schedule[0].t<=this.waveTime){const s=this.schedule.shift();const enemy=this.spawn(s.k,s.l);if(Number.isFinite(s.x)&&Number.isFinite(s.y)){enemy.x=s.x;enemy.y=s.y;enemy.lane=s.l;}if(enemyMovement(enemy).leash)enemy.anchor=this.wave===1?{x:this.mission.x+35,y:this.mission.y}:{x:enemy.x,y:enemy.y};}

@@ -340,3 +340,30 @@ body[data-arena=clearing]:not([data-phase=setup]) #party .hero-status{touch-acti
  body[data-arena=clearing] #sheet p{margin:5px 0;font-size:12px}
  body[data-arena=clearing] #sheet .choices button{padding:8px}
 }
+
+/* Locked areas use hatching as well as colour. The ground remains draggable. */
+.locked-zone,.exit-marker{position:absolute;left:0;top:0;pointer-events:none;box-sizing:border-box;border-radius:50%}
+.locked-zone{
+ background:repeating-linear-gradient(-48deg,#84252a28 0 5px,#fff0aa28 5px 8px,transparent 8px 13px);
+ box-shadow:inset 0 0 0 1px #fff1ae,0 0 0 1.5px #8f172c,0 0 10px #ef312963
+}
+.locked-zone.imminent{box-shadow:inset 0 0 0 2px #fff7cc,0 0 0 2px #ab1b28,0 0 12px #ff4527;background-color:#ff422622}
+.exit-marker{width:26px;height:26px;color:#d7ffbc;background:#085846e8;box-shadow:0 0 0 2px #b6ffb7,0 2px 6px #0c2d1a99}
+.exit-marker svg{display:block;width:100%}
+body[data-arena=clearing][data-phase=battle] main .field #field-note.locked-hit{
+ display:block!important;background:#711e20f5;border:1px solid #ffc097;color:#fff3d9;
+ font:800 13px/17px system-ui!important;font-variant-numeric:tabular-nums;white-space:pre;pointer-events:none
+}
+body[data-arena=clearing][data-phase=battle] main .field #field-note.locked-hit.safe-hit{background:#144436f5;color:#c6ffdf;border-color:#93edcf}
+body[data-arena=clearing] #party .hero-status.threatened:not(.guarded) small{color:#ffde9d;font-weight:800}
+body[data-arena=clearing] #battle-controls .energy-track{height:12px}
+body[data-arena=clearing] .energy-track #energy-fill{background:linear-gradient(90deg,#ffcf69 0 12.5%,#88eaca 12.5% 100%);background-size:var(--bar-full,100%) 100%}
+body[data-arena=clearing] #battle-controls .energy-track::before{content:"";position:absolute;inset:0 auto 0 0;width:12.5%;box-shadow:inset 0 0 0 1px #ffd479;z-index:2;pointer-events:none}
+body[data-arena=clearing] #battle-controls .energy-row #energy-budget{display:block!important;flex:0 0 auto;font:700 11px/17px system-ui;color:#ffecb3;white-space:nowrap;margin:0;padding:0 5px;background:#172b20bf;border-radius:5px}
+body[data-arena=clearing] #battle-controls .energy-row:is(.stop-regen,.spend-last) #energy-budget{background:#8b3027;color:#fff4df}
+body[data-arena=clearing] #battle-controls .stop-regen .energy-track{border-color:#ff815d;box-shadow:0 0 5px #fa533c}
+body[data-arena=clearing] #hand .card.last-pip .cost{background:#ffad58;color:#5c2515;box-shadow:0 0 0 1px #ffedb8}
+body[data-arena=clearing] #hand .card.poor{filter:saturate(.28) brightness(.62)}
+
+body[data-arena=clearing][data-phase=battle].has-telegraph.is-aiming .instruction{display:none!important}
+body[data-arena=clearing][data-phase=battle].has-telegraph.is-paused #field-note.locked-hit{top:45px}

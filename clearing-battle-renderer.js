@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v42-5a7f586486.js';
+import {woodland,referenceBounds} from './woodland.v43-11c2185f8d.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -17,6 +17,31 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  camera.position.set(0,11,15);camera.lookAt(0,0,0);
  const geometries=new Set(),materials=new Set(),textures=new Set(),templates=new Map(),actors=new Map(),effects=new Map(),labels=new Map();
  const labelsRoot=document.createElement('div');labelsRoot.className='world-labels';canvas.parentElement.append(labelsRoot);
+ // Only one hostile wind-up may be active. Project its footprint onto the same
+ // ground plane used for hit testing, above model silhouettes and below HP labels.
+ const zone=document.createElement('div');zone.className='locked-zone';zone.hidden=true;labelsRoot.append(zone);
+ const exits=[];
+ function showDanger(game,p,aiming){
+  if(p.kind==='charge')return; // The corridor below already draws its two caps.
+  const center=project(p.x,p.y),right=project(p.x+p.r,p.y),bottom=project(p.x,p.y+p.r);
+  zone.hidden=false;
+  zone.style.width=2*Math.abs(right.x-center.x)+'px';zone.style.height=2*Math.abs(bottom.y-center.y)+'px';
+  zone.style.transform='translate('+center.x+'px,'+center.y+'px) translate(-50%,-50%)';
+  zone.classList.toggle('imminent',p.wait<=.7);
+  if(aiming||game.paused)return;
+  game.mains.forEach((u,i)=>{
+   if(!(game.incoming(u)?.loss>0))return;
+   const dest=game.escapePreview(u.id);
+   if(!dest.valid)return;
+   if(!exits[i]){
+    const el=document.createElement('div');el.className='exit-marker';
+    el.innerHTML='<svg viewBox="0 0 32 32"><path d="m8 9 7 7-7 7m9-14 7 7-7 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    labelsRoot.append(el);exits[i]=el;
+   }
+   const el=exits[i],a=project(u.x,u.y),b=project(dest.x,dest.y);
+   el.hidden=false;el.style.transform='translate('+b.x+'px,'+b.y+'px) translate(-50%,-50%) rotate('+Math.atan2(b.y-a.y,b.x-a.x)+'rad)';
+  });
+ }
  const loading=document.createElement('div');loading.className='world-loading';loading.setAttribute('role','status');loading.innerHTML='<b>准备高清 3D 战场</b><span>载入角色模型 · 0 / 10</span>';canvas.parentElement.append(loading);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let disposed=false,ready=false,last=0,model=null,frames=0,viewW=1,viewH=1;
@@ -251,6 +276,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    else for(const u of game.units.filter(u=>u.hp>0)){if(u.kind==='seal'){objective('seal',u,true,reduced.matches?0:game.time);label('seal',(u.collapsing?'崩解 ':'封印 ')+Math.ceil(u.hp),u.x,u.y,1.01,'gold');}else actor(u,game);}
   }
   if(game.wave===1){const m=game.mission;effect('objective','ring',m.x,m.y,m.r,'#ffe49f');effect('objective-fill','disk',m.x,m.y,m.r,'#ffe49f',.12);label('objective-label','风眼 '+(game.control||0).toFixed(1)+' / 14s',m.x,m.y,.1,'gold');}
+  zone.hidden=true;for(const el of exits)if(el)el.hidden=true;
   const dangerActive=game.units.some(u=>u.hp>0&&u.side&&u.special?.damage>0);
   for(const u of game.units.filter(u=>u.hp>0)){
    if(u.trait==='guard'){const t=game.units.find(t=>t.id===u.guardTarget&&t.hp>0);if(t&&game.guardFor(t)===u)beam(u.id+'link',{...u,h:.35},{...t,h:.35},'#8fe4ff',.8,.025);}
@@ -258,9 +284,10 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    if(game.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>game.time)effect(u.id+'counter','ring',u.x,u.y,49,'#98f1d0',.8,.08);
    const p=u.special;if(!p)continue;
    if(game.supportTrial&&p.kind==='chant'){const t=game.units.find(t=>t.id===p.targetId&&t.hp>0);if(t){beam(u.id+'chant-link',{...u,h:.55},{...t,h:.55},'#e0a8ff',.85,.045);effect(t.id+'empower-target','ring',t.x,t.y,49,'#e0a8ff',.85,.08);label(u.id+'chant-label','强化 → '+Math.max(0,p.wait).toFixed(1)+'s',(u.x+t.x)/2,(u.y+t.y)/2,.8,'gold');}effect(u.id+'casting','ring',u.x,u.y,32,'#e0a8ff',.8,.08);continue;}
-   const dangerColor=p.kind==='chant'?'#bb9aff':'#ff453e';
-   effect(u.id+'warning','disk',p.x,p.y,p.r,dangerColor,.34+.16*(1-p.wait/p.wind),.065);
-   const boundary=effect(u.id+'warning-edge','ring',p.x,p.y,p.r,dangerColor,1,.07);boundary.geometry=warningRingGeo;
+   if(p.damage>0&&game.phase==='battle')showDanger(game,p,!!dodgePreview||selected>=0||mode==='capture');
+   const dangerColor=p.kind==='chant'?'#bb9aff':'#ed2238';
+   effect(u.id+'warning','disk',p.x,p.y,p.r,dangerColor,.36+.22*(1-p.wait/p.wind),.015);
+   const boundary=effect(u.id+'warning-edge','ring',p.x,p.y,p.r,dangerColor,1,.015);boundary.geometry=warningRingGeo;
    effect(u.id+'warning-timer','ring',p.x,p.y,p.r*clamp(1-p.wait/p.wind,.02,1),'#ffe5ab',.75,.074);
    beam(u.id+'cross-a',{x:p.x-9,y:p.y},{x:p.x+9,y:p.y},'#fff0cf',1,.018);beam(u.id+'cross-b',{x:p.x,y:p.y-9},{x:p.x,y:p.y+9},'#fff0cf',1,.018);
    if(p.kind==='charge'){
@@ -272,7 +299,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    }
    effect(u.id+'casting','ring',u.x,u.y,32,dangerColor,.65+.3*Math.sin(game.time*9),.08);
    beam(u.id+'source',{x:u.x,y:u.y,h:.25},{x:p.x,y:p.y,h:.09},dangerColor,.6,.012);
-   label(u.id+'impact',p.name+'  '+Math.max(0,p.wait).toFixed(1)+'s',p.x,p.y+p.r+72,.02,'danger');
+   if(!p.damage)label(u.id+'impact',p.name+'  '+Math.max(0,p.wait).toFixed(1)+'s',p.x,p.y+p.r+72,.02,'danger');
   }
   game.fields.forEach((f,i)=>{const heal=f.kind==='healfield';effect('field'+i,'disk',f.x,f.y,f.r,heal?'#93e6ab':'#ff984f',.23);effect('field-edge'+i,'ring',f.x,f.y,f.r,heal?'#c2f8cf':'#ffc77d');label('field-label'+i,(heal?'恢复':'火区')+' '+Math.ceil(f.life)+'s',f.x,f.y,.12,heal?'heal':'gold');});
   function route(key,path){if(!path)return;for(let i=1;i<path.length;i++)beam(key+i,path[i-1],path[i],'#c3f4ff',.8,.012);const end=path[path.length-1];if(end){effect(key+'end','ring',end.x,end.y,17,'#c3f4ff');label(key+'text','施法位置',end.x,end.y,.12);}}
@@ -299,7 +326,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    if(preview?.caster&&!setup){effect('range','ring',preview.caster.x,preview.caster.y,preview.range,'#c6efde',.5);effect('caster','ring',preview.caster.x,preview.caster.y,34,'#fff5ba');beam('aimline',preview.caster,aim,col,.7,.013);}
    if(preview?.coop){for(const id of preview.coop.targets){const u=game.units.find(u=>u.id===id);if(u)effect(id+'coop','ring',u.x,u.y,39,'#c8ffa8');}preview.coop.links.forEach((l,i)=>beam('coop'+i,l.from,l.to,'#b4f5d0'));}
   }
-  if(dodgePreview?.caster){const p=dodgePreview,risky=game.units.some(e=>e.special?.damage>0&&game.specialContains(e.special,p)),c=p.valid&&!risky?'#b9ffe1':'#ff374f';if(p.valid&&risky)label('unsafe','仍在范围内',p.x,p.y,.55,'danger');effect('dodge-range','ring',p.caster.x,p.caster.y,p.range,c,.5);effect('dodge-end','ring',p.x,p.y,24,c);beam('dodge-line',p.caster,p,c);}
+  if(dodgePreview?.caster){const p=dodgePreview,risky=game.units.some(e=>e.special?.damage>0&&game.specialContains(e.special,p)),c=p.valid&&!risky?'#b9ffe1':'#ff374f';if(p.valid&&dangerActive)label('unsafe',risky?'仍在圈内':'安全落点',p.x,p.y,.45,risky?'danger':'heal');effect('dodge-range','ring',p.caster.x,p.caster.y,p.range,c,.5);effect('dodge-end','ring',p.x,p.y,24,c);beam('dodge-line',p.caster,p,c);}
   for(const [id,a]of actors)if(!a.seen){
    if(a.mixer&&a.unit?.hp<=0&&!['setup','opening'].includes(game.phase)){
     a.deathTime??=0;a.deathTime+=game.paused?0:game.phase==='battle'?Math.max(0,game.time-a.gameTime):frameDelta;a.gameTime=game.time;
