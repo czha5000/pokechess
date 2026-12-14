@@ -76,7 +76,7 @@ function cardDescription(c,echo=false){
  if(c.quickDodge)return '1灵能＋本牌 · 立即位移'+(echo?59.5:85)+' · 可拖角色触发';
  if(c.centerRadius)return '中心单体 '+n(c.centerDamage*game.power)+' · 其余溅射 '+damage+(c.expose?' · 中心易伤'+n(c.expose)+'秒':'');
  if(c.poisonSeed)return handEffect(c,echo)+'层 · 2秒/4秒补毒，收割不移除毒种';if(c.poisonCopy)return handEffect(c,echo)+' · 最近另一名敌人补到同层，不覆盖更高层数';if(c.poisonGrow||c.poisonBurst)return handEffect(c,echo)+' · 需先叠毒，保留毒层和跳毒计时';if(c.shieldBash)return c.desc;
- if(c.type==='blast')return (c.single?'单体伤害 ':'范围伤害 ')+damage+(c.poison?' · 中毒'+Math.max(1,Math.floor(c.poison*(echo?.45:1)))+'层':'')+(c.harvest?' · 每层孢毒追加'+n(2*game.power):'')+(c.shieldStrike?' · 消耗全部盾，自加盾×'+n(1.5*game.power)+'，援盾×'+n(3*game.power):'')+(c.stun?' · 控制 '+n(c.stun)+' 秒':c.push?' · 击退 '+n(c.push):c.pull?' · 聚拢 '+n(c.pull):'')+(c.allySetupBonus?' · 同伴标记至多 +'+n(c.allySetupBonus*game.power):'')+(c.control?' · '+(c.controlKind==='paralysis'?'麻痹':'牵制')+'35% / '+n(c.control)+'秒':'')+(c.burn?' · 灼烧 '+n(c.burn*game.power)+'/s':'');
+ if(c.type==='blast')return (c.single?'单体伤害 ':'范围伤害 ')+damage+(c.poison?' · 中毒'+Math.max(1,Math.floor(c.poison*(echo?.45:1)))+'层':'')+(c.harvest?' · 每层孢毒追加'+n(2*game.power):'')+(c.shieldStrike?' · 自加盾×'+n(1.5*game.power)+'，援盾×'+n(3*game.power):'')+(c.stun?' · 控制 '+n(c.stun)+' 秒':c.push?' · 击退 '+n(c.push):c.pull?' · 聚拢 '+n(c.pull):'')+(c.allySetupBonus?' · 同伴标记至多 +'+n(c.allySetupBonus*game.power):'')+(c.control?' · '+(c.controlKind==='paralysis'?'麻痹':'牵制')+'35% / '+n(c.control)+'秒':'')+(c.burn?' · 灼烧 '+n(c.burn*game.power)+'/s':'');
  if(c.doubleShield)return '已有盾增加'+n(100)+'% · 再增加'+n(c.amount)+'盾';
  if(c.type==='shield')return (c.singleAlly?'单体':'区域')+'增加护盾 '+n(c.amount)+' · 可累加';
  if(c.type==='heal')return '区域治疗 '+n(c.amount)+(c.allyShield?' · 护盾 '+n(c.allyShield):'');
@@ -189,7 +189,7 @@ function responseCues(intent,boss){
   if(!c)continue;
   const cue=el.querySelector('.effect-cue');
   let text='',kind='';
-  if(!game.orderForSlot(slot)&&(siege||boss?.recovery>0&&c.cost>=3&&(c.damage||c.poisonBurst))){
+  if(!game.orderForSlot(slot)&&(siege||boss?.recovery>0&&(c.cost>=3&&(c.damage||c.poisonBurst)||c.controlKind==='paralysis'&&!boss.recoveryExtended))){
    const guard=c.type==='shield'||c.allyShield;
    const choices=game.casters(id).units;
    const target=guard?choices.find(h=>!h.busy):boss;
@@ -206,7 +206,12 @@ function responseCues(intent,boss){
         kind=action;
        }
       }
-     }else if(delay<boss.recovery){text='打首领 ×1.5';kind='break';}
+     }else if(delay<boss.recovery){
+      const scale=p.echo?.45:1;
+      text=c.poisonBurst?'硬直 · 毒×4':c.shieldStrike&&p.caster.shield>0?'碎甲 · 留盾⅓':
+       c.centerDamage?'中心 ×1.8':c.controlKind==='paralysis'?'硬直 +'+Number((1.5*scale).toFixed(2))+'秒':'打首领 ×1.5';
+      kind='break';
+     }
     }
    }
   }
@@ -230,14 +235,14 @@ function ui(){
  $('phase').textContent=game.paused?(game.pauseSource==='tactical'?'思考 '+Math.ceil(game.pauseRemaining)+'s':'保护暂停'):label[game.phase];
  $('core').hidden=game.arena==='clearing'&&game.wave!==0;
  $('core').textContent='灵核 '+Math.ceil(game.core.hp)+' / '+game.core.max;
- $('wave').textContent=(game.wave+1)+' / 3 · '+game.mission.name;
+ $('wave').textContent=(game.wave+1)+' / '+game.missionCount+' · '+game.mission.name;
  $('time').textContent=Math.ceil(game.mission.limit-game.waveTime)+'s';
  $('field-note').textContent=game.wave===1?game.mission.goal+' · '+(game.control||0).toFixed(1)+'/14s':game.mission.goal;
  if(game.arena==='clearing'){
-  if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?'击破封印':'守卫灵核';
-  if(opening)$('field-note').textContent=['点头像闪避 · 双击场上角色防御','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
+  if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?'击破封印':game.finale?'决战 · 击败首领':'守卫灵核';
+  if(opening)$('field-note').textContent=['点头像闪避 · 双击场上角色防御','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印','决战 · 击败首领即可获胜'][game.wave];
  }
- if(battle)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
+ if(battle&&!game.finale)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
  $('formation').hidden=!setup;$('battle-controls').hidden=setup;
  const lockedHit=game.arena==='clearing'&&battle&&intent?.locked&&intent.damage>0;
  const boss=game.arena==='clearing'&&battle?game.supportBoss():null;
@@ -276,7 +281,7 @@ function ui(){
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
   $('detail').textContent='敌情：'+game.enemyIntel.map(e=>e.name).join('、')+'。上场 '+game.activeHeroes.length+' 只，每只 4 招，共享 '+game.partyCards.length+' 张牌库；四张随机手牌。';
-  if(game.arena==='clearing')$('detail').textContent=['点头像闪避，双击场上角色防御。菱形亮留两只的牌或 3 费重招。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
+  if(game.arena==='clearing')$('detail').textContent=['点头像闪避，双击场上角色防御。菱形亮留两只的牌或 3 费重招。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。','击败首领即可获胜。蓄怒敌人可打断或先击破。'][game.wave];
   const key=JSON.stringify(game.placed)+'|'+selected+'|'+game.activeHeroes.join();
   if($('formation').dataset.key!==key){$('formation').dataset.key=key;$('formation').innerHTML=HEROES.map((h,i)=>!game.activeHeroes.includes(i)?'':'<button class="beast '+(selected===i?'selected':'')+'" data-hero="'+i+'" aria-pressed="'+(selected===i)+'"><span class="icon">'+h.icon+'</span><span><b>'+h.name+'</b><small>'+h.desc+' · '+(game.placed[i]?'已就位':'待摆放')+'</small></span></button>').join('');}
  }else{
@@ -360,10 +365,14 @@ function ui(){
   const stats=battleRecap()+'<p class="stats">旅程累计：出牌 '+game.stats.played+' · 配合 '+game.stats.cooperations+(game.activeHeroes.length===3?' · 三兽合击 '+game.stats.trios:'')+' · 收服 '+game.stats.captures+' · 治疗 '+Math.round(game.stats.healed)+'</p>';
   const captures=game.captured.length?'<p>收服记录：'+game.captured.map(u=>u.name).join('、')+'（暂未开放换队）</p>':'';
   if(game.phase==='reward'){
-   const healButtons=HEROES.map((h,i)=>(game.wounds[i]||game.damageCarry[i]>0)?'<button data-heal="'+i+'"><b>治疗 '+h.name+'</b><small>'+Math.ceil(game.journeyHP(i))+'/'+game.journeyMax(i)+'生命 → 恢复40%最大生命并清除伤势；放弃本营地遗物</small></button>':'').join('');
-   $('sheet').innerHTML='<span class="eyebrow">CAMP / '+(game.wave+1)+'</span><h2>'+game.mission.name+' · 完成</h2><p>损血带入下一关；倒下者以带伤上限的约30%生命归队。灵核重置。</p><p><strong>只选一项：治疗一只，或取得一个遗物。</strong></p><div class="choices">'+healButtons+RELICS.filter(r=>!game.relics.includes(r.id)).map(r=>'<button data-relic="'+r.id+'"><b>'+r.name+'</b><small>'+r.desc+'；保留当前损血</small></button>').join('')+'</div>'+stats+captures;
+   const healButtons=HEROES.map((h,i)=>{
+    if(!game.wounds[i]&&!game.damageCarry[i])return '';
+    const {before,after,max}=game.campPreview(i);
+    return '<button data-heal="'+i+'"><b>治疗 '+h.name+'</b><small>生命 '+Math.ceil(before)+' → '+Math.ceil(after)+' / '+max+(game.wounds[i]?' · 清除伤势':'')+'</small></button>';
+   }).join('');
+   $('sheet').innerHTML='<span class="eyebrow">CAMP / '+(game.wave+1)+'</span><h2>'+game.mission.name+' · 完成</h2><p>损血带入下一关。<strong>治疗一只（恢复 '+(game.arena==='clearing'?25:40)+'% 最大生命）或选一件遗物。</strong></p><div class="choices">'+healButtons+RELICS.filter(r=>!game.relics.includes(r.id)).map(r=>'<button data-relic="'+r.id+'"><b>'+r.name+'</b><small>'+(r.id==='vital'&&game.arena==='clearing'?'生命上限 +35，每只恢复 10 生命，保留伤势':r.desc)+'</small></button>').join('')+'</div>'+stats+captures;
 
-  }else $('sheet').innerHTML='<span class="eyebrow">'+(game.phase==='victory'?'JOURNEY COMPLETE':'TRY ANOTHER HAND')+'</span><h2>'+(game.phase==='victory'?'裂隙已封，旅程完成':'这次没能守住')+'</h2><p>'+game.message+'</p>'+stats+captures+'<button data-retry="true" class="primary">再试一局 →</button>';
+  }else $('sheet').innerHTML='<span class="eyebrow">'+(game.phase==='victory'?'JOURNEY COMPLETE':'TRY ANOTHER HAND')+'</span><h2>'+(game.phase==='victory'?(game.finale?'决战告捷，旅程完成':'裂隙已封，旅程完成'):'这次没能守住')+'</h2><p>'+game.message+'</p>'+stats+captures+'<button data-retry="true" class="primary">再试一局 →</button>';
  $('overlay').scrollTop=0;
  }
 }
@@ -375,6 +384,13 @@ function inspect(kind){
 const buildKey='wenshou-deploy-builds-v1';
 function readBuilds(){try{const data=JSON.parse(localStorage.getItem(buildKey)||'[]');return Array.from({length:3},(_,i)=>Array.isArray(data)&&validBuild(data[i])?data[i]:null);}catch{return [null,null,null];}}
 function buildPanel(){return '<section class="build-panel"><b>我的配招 · 仅保存在当前浏览器</b><p>保存上场角色与全部角色的技能；载入使用推荐站位，不改变伤势或遗物。</p>'+readBuilds().map((b,i)=>'<div class="build-row"><span>槽 '+(i+1)+' · '+(b?b.activeHeroes.map(h=>HEROES[h].name).join('＋'):'空')+'</span><button data-build-save="'+i+'">'+(b?'覆盖保存':'保存当前')+'</button><button data-build-load="'+i+'" '+(!b?'disabled':'')+'>载入</button></div>').join('')+'<p id="build-status" role="status"></p></section>';}
+function feeCurve(){
+ if(game.arena!=='clearing')return '';
+ const counts=[0,0,0,0,0];
+ for(const id of game.partyCards)counts[CARDS[id].cost-1]++;
+ return '<div class="fee-curve" aria-label="当前费用分布">'+counts.map((n,i)=>'<span><b>'+(i+1)+'费</b> ×'+n+'</span>').join('')+
+  '<small>推荐 2 / 2 / 2 / 1 / 1</small></div>';
+}
 function drawInspect(){
  if($('inspect').dataset.kind==='intel'){$('inspect-title').textContent='战前敌情 · '+game.mission.name;$('inspect-body').innerHTML='<p>'+game.mission.goal+'</p><p>固定开场1名首领＋1名随从，无后续增援。击杀随从会永久降低本场压力。封印是任务目标，不计入敌人数。</p><div class="intel-list">'+game.enemyIntel.map(e=>'<article><b>'+e.name+'</b><p>'+e.advice+'</p></article>').join('')+'</div><button id="intel-to-loadout">据此调整配招 →</button>';return;}
 
@@ -386,7 +402,7 @@ function drawInspect(){
  const h=HEROES[loadoutHero],slots=game.loadouts[loadoutHero],choice=replaceSkill?.owner===loadoutHero?replaceSkill.id:null;
  const tile=(id,equipped)=>{const c=CARDS[id];return '<button class="loadout-tile '+(choice===id?'chosen':'')+'" data-skill="'+id+'" data-skill-owner="'+loadoutHero+'" aria-pressed="'+(choice===id)+'" title="'+c.desc+'">'+skillArt(id)+'<b>'+c.name+'</b><span class="loadout-cost">'+c.cost+'</span><small>'+skillSummary(c)+'</small></button>';};
  const tab=i=>'<button data-loadout-hero="'+i+'" aria-pressed="'+(i===loadoutHero)+'" class="'+(i===loadoutHero?'selected':'')+'">'+portrait(i)+HEROES[i].name+'</button>';
- $('inspect-body').innerHTML='<div class="loadout-tabs">'+game.activeHeroes.map(tab).join('')+'<details class="reserve-roster" '+(!game.activeHeroes.includes(loadoutHero)?'open':'')+'><summary>候补宝可梦</summary><div>'+HEROES.map((_,i)=>i).filter(i=>!game.activeHeroes.includes(i)).map(tab).join('')+'</div></details></div><h3>'+h.name+' · 携带 4 招 · 共享池 '+game.partyCards.length+' 张</h3><div class="loadout-slots">'+slots.map(id=>tile(id,true)).join('')+'</div><p class="loadout-note">'+(choice?'将替换「'+CARDS[choice].name+'」：选择下方新招':'点一个携带槽，再从下方选新招。闪避和防御不占槽。')+'</p>'+(choice?'<div class="selected-skill-rules"><b>'+CARDS[choice].name+'</b><p>'+cardDescription(CARDS[choice])+'</p><small>射程 '+CARDS[choice].range+' · 前摇 '+CARDS[choice].wind+'秒</small><p>'+coopDescription(CARDS[choice])+'</p></div>':'')+'<div class="loadout-options">'+h.skills.filter(id=>!slots.includes(id)).map(id=>tile(id,false)).join('')+'</div>'+mechanismPanel(h.skills)+buildPanel();
+ $('inspect-body').innerHTML='<div class="loadout-tabs">'+game.activeHeroes.map(tab).join('')+'<details class="reserve-roster" '+(!game.activeHeroes.includes(loadoutHero)?'open':'')+'><summary>候补宝可梦</summary><div>'+HEROES.map((_,i)=>i).filter(i=>!game.activeHeroes.includes(i)).map(tab).join('')+'</div></details></div><h3>'+h.name+' · 携带 4 招 · 共享池 '+game.partyCards.length+' 张</h3>'+feeCurve()+'<div class="loadout-slots">'+slots.map(id=>tile(id,true)).join('')+'</div><p class="loadout-note">'+(choice?'将替换「'+CARDS[choice].name+'」：选择下方新招':'点一个携带槽，再从下方选新招。闪避和防御不占槽。')+'</p>'+(choice?'<div class="selected-skill-rules"><b>'+CARDS[choice].name+'</b><p>'+cardDescription(CARDS[choice])+'</p><small>射程 '+CARDS[choice].range+' · 前摇 '+CARDS[choice].wind+'秒</small><p>'+coopDescription(CARDS[choice])+'</p></div>':'')+'<div class="loadout-options">'+h.skills.filter(id=>!slots.includes(id)).map(id=>tile(id,false)).join('')+'</div>'+mechanismPanel(h.skills)+buildPanel();
 
 }
 function point(e,ground=!!dodgeDrag||!!CARDS[game.hand[selected]]?.quickDodge){if(window.battleView)return window.battleView.point(e.clientX,e.clientY,!ground);const r=canvas.getBoundingClientRect(),s=Math.min(r.width/1000,r.height/500);return {x:(e.clientX-r.left-(r.width-1000*s)/2)/s,y:(e.clientY-r.top-(r.height-500*s)/2)/s};}

@@ -50,7 +50,7 @@ Object.assign(CARDS.bulwark,{doubleShield:true,desc:'区域友军已有护盾翻
 Object.assign(CARDS.meteor,{expose:4,desc:'中心最近单体160，附加4秒易伤；其余溅射56。易伤使直接伤害提高25%'});
 Object.assign(CARDS.venom,{damage:4,poison:3,desc:'单体4伤害 · 附加3层中毒，无层数上限'});
 Object.assign(CARDS.harvest,{cost:2,wind:.4,damage:10,desc:'命中消耗全部毒层，造成10＋毒层×2伤害'});
-Object.assign(CARDS.shieldstrike,{name:'碎甲重击',range:230,wind:.7,damage:40,desc:'命中消耗自身全部护盾，造成40＋自加盾×1.5＋同伴授盾×3伤害'});
+Object.assign(CARDS.shieldstrike,{name:'碎甲重击',range:230,wind:.7,damage:40,desc:'通常耗尽护盾，造成40＋自加盾×1.5＋同伴授盾×3伤害，首领硬直时保留三分之一护盾'});
 Object.assign(CARDS.shell,{amount:26,wind:.2,desc:'区域友军各增加26护盾，可累加'});
 Object.assign(CARDS.grit,{name:'岩甲',singleAlly:true,desc:'一个友方增加16护盾，可累加'});
 Object.assign(CARDS,{
@@ -71,12 +71,12 @@ const HEROES = [
  {kind:'pikachu',name:'皮卡丘',hp:125,atk:12,range:225,speed:58,icon:'电',desc:'电系 / 控制接力',skills:['needle','thunderwave','electroball','voltswitch','bolt']},
  {kind:'gengar',name:'耿鬼',hp:145,atk:14,range:235,speed:48,icon:'影',desc:'幽灵 / 条件爆发',skills:['shadowpin','shadowball','hex','substitute']}
 ];
-HEROES[0].skills.push('shieldbash');HEROES[4].skills.push('shieldbash');HEROES[3].skills.push('toxinjet','proliferate','toxicmist');HEROES[6].skills.push('toxinburst','harvest','poisonseed');
+HEROES[0].skills.push('shieldbash');HEROES[4].skills.push('shieldbash');HEROES[3].skills.push('toxinjet','proliferate','toxicmist');HEROES[6].skills.push('toxinburst','harvest','poisonseed','toxicmist');
 HEROES.forEach(h=>h.skills.push('tackle'));
 HEROES[1].skills.push('spark');HEROES[0].skills.push('waterneedle');HEROES[2].skills.push('needle');
 // Traits constrain learning; loadouts constrain normal casting.
-const requirements={thunderwave:'lightning',electroball:'lightning',voltswitch:'lightning',shadowpin:'ghost',shadowball:'ghost',hex:'ghost',substitute:'ghost',venom:'spore',vine:'plant',blossom:'plant',harvest:null,toxinjet:'spore',toxicmist:'spore',proliferate:'spore',toxinburst:'ghost',poisonseed:'ghost',shieldbash:null,grit:'earth',rockrush:'earth',shieldstrike:'earth',bulwark:'earth',waterneedle:'water',needle:'lightning',spark:'normal',fire:'normal',meteor:'normal',ember:'normal',snare:'fox',tide:'water',shell:'water',spring:'water',rush:'water',lure:'turtle',retreat:'fox',bolt:'lightning',gale:'wind',flight:'wings',mend:'wings',pack:'wind'};
-const traitSets=[['water','turtle'],['normal','fox'],['lightning','wind','wings'],['plant','spore'],['earth'],['lightning'],['ghost','poison']];
+const requirements={thunderwave:'lightning',electroball:'lightning',voltswitch:'lightning',shadowpin:'ghost',shadowball:'ghost',hex:'ghost',substitute:'ghost',venom:'spore',vine:'plant',blossom:'plant',harvest:null,toxinjet:'spore',toxicmist:'poison',proliferate:'spore',toxinburst:'ghost',poisonseed:'ghost',shieldbash:null,grit:'earth',rockrush:'earth',shieldstrike:'earth',bulwark:'earth',waterneedle:'water',needle:'lightning',spark:'normal',fire:'normal',meteor:'normal',ember:'normal',snare:'fox',tide:'water',shell:'water',spring:'water',rush:'water',lure:'turtle',retreat:'fox',bolt:'lightning',gale:'wind',flight:'wings',mend:'wings',pack:'wind'};
+const traitSets=[['water','turtle'],['normal','fox'],['lightning','wind','wings'],['plant','spore','poison'],['earth'],['lightning'],['ghost','poison']];
 HEROES.forEach((h,i)=>h.traits=traitSets[i]);
 Object.entries(CARDS).forEach(([id,c])=>c.requires=requirements[id]||null);
 function canLearn(hero,id){return !!HEROES[hero]&&!!CARDS[id]&&HEROES[hero].skills.includes(id)&&(!CARDS[id].requires||HEROES[hero].traits.includes(CARDS[id].requires));}
@@ -105,7 +105,7 @@ TACTICS.venomhex={name:'毒影追击',party:[3,6],roles:[],guide:'妙蛙种子�
 TACTICS.tactical={name:'攻防取舍',party:[1,3],roles:[],guide:'护盾、输出和闪避共享灵能。拖角色使用手中闪避牌；预留1费与手牌，或选择承伤抢杀。损血带到下关，营地治疗与遗物二选一。',loadouts:HEROES.map(h=>[...h.skills.slice(0,3),'sidestep'])};
 TACTICS.tactical.loadouts[0]=['waterneedle','shell','tide','rush'];TACTICS.tactical.loadouts[1]=['spark','fire','meteor','ember'];
 Object.values(TACTICS).forEach(t=>t.loadouts=t.loadouts.map(upgradeLoadout));
-TACTICS.tactical.guide='输出、防御和闪避共享灵能。闪避只耗1灵能，不占配招或手牌；损血带到下关。';
+TACTICS.tactical.guide='输出、防御和闪避共享灵能。闪避按疲劳耗1至3费，不占手牌。首领硬直时瞄准中心打出破坏光线。';
 const RELICS = [
  {id:'counterflow',name:'反击蓄能器',desc:'任一主力用盾完整挡下敌人大招后返还2灵能（一次招式只返一次，上限8）；代价：自然回能降低20%，与泉眼相乘'},
  {id:'power',name:'雷火铭文',desc:'所有技能伤害 +20%（残响仅结算一次）'},
@@ -115,7 +115,8 @@ const RELICS = [
 const MISSIONS = [
  {id:'guard',name:'溪口守卫',goal:'击败首领与一名随从，守住灵核',limit:150},
  {id:'occupy',name:'夺取风眼',goal:'主力占据风眼累计 14 秒，敌人在圈内时停计',limit:150,x:660,y:155,r:88,required:14},
- {id:'break',name:'摧毁裂隙',goal:'推进并摧毁右下方封印',limit:150,x:825,y:345}
+ {id:'break',name:'摧毁裂隙',goal:'推进并摧毁右下方封印',limit:150,x:825,y:345},
+ {id:'hunt',name:'林地决战',goal:'击败首领即可获胜，留意蓄怒冲撞',limit:150}
 ];
 const ENEMIES = {
  raider:{name:'索罗亚克',kind:'raider',hp:100,atk:8,range:33,speed:45,capturable:true},
@@ -143,10 +144,11 @@ function enemyMovement(u){return ENEMY_MOVEMENT[u.kind==='boss'?'boss':u.trait==
 const WAVE_PLANS=[
  [[0,'boss',0,760,155],[0,'archer',1,850,345]],
  [[0,'boss',0,760,155],[0,'priest',1,850,345]],
- [[0,'boss',1,760,345],[0,'crystal',0,850,155]]
+ [[0,'boss',1,760,345],[0,'crystal',0,850,155]],
+ [[0,'boss',0,668,155],[0,'rage',1,830,350]]
 ];
-TACTICS.shieldcraft={name:'积盾与兑现',party:[0,4],roles:[],guide:'护盾可累加；盾击保留护盾，碎甲重击消耗全部盾。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.shieldcraft.loadouts[0]=['waterneedle','shell','shieldbash','rush'];TACTICS.shieldcraft.loadouts[4]=['grit','bulwark','shieldbash','shieldstrike'];
-TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'先叠毒。4费增殖翻倍再加7层，5费催发打出100＋毒层×3伤害。毒层无上限，每2秒结算后减1。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','blossom'];TACTICS.toxincraft.loadouts[6]=['poisonseed','toxinburst','shadowpin','substitute'];
+TACTICS.shieldcraft={name:'积盾与兑现',party:[0,4],roles:[],guide:'护盾可累加，盾击保留护盾。碎甲重击平时耗尽盾，首领硬直时保留三分之一。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.shieldcraft.loadouts[0]=['waterneedle','shell','shieldbash','rush'];TACTICS.shieldcraft.loadouts[4]=['grit','bulwark','shieldbash','shieldstrike'];
+TACTICS.toxincraft={name:'叠毒与催发',party:[3,6],roles:[],guide:'双份扩散可破招。增殖翻倍再加7层，催发留到首领硬直可多结算一倍毒层伤害。',loadouts:HEROES.map(h=>h.skills.slice(0,4))};TACTICS.toxincraft.loadouts[3]=['venom','toxinjet','proliferate','toxicmist'];TACTICS.toxincraft.loadouts[6]=['poisonseed','toxinburst','toxicmist','substitute'];
 const ENEMY_INFO={raider:'近战消耗：保护脆弱后排。',brute:'中距蓄力冲撞，收招后拉开；受击追击攻击者12秒，可侧移或打断。',archer:'延迟轰炸锁定落点：离开预警圈。',rage:'每8秒蓄怒强化大招：优先击破，或留控制打断。',crystal:'远程晶焰轰击，贴近会拉开；4秒内4次直接命中破甲，破甲后爆发。',regen:'4秒未受伤开始回血：孢毒或持续进攻压制回血。',guard:'护链保护附近同伴：击杀护卫或击退拉开连接。',priest:'吟唱后护链减免65%直接技能伤害。先击破支援，或用毒与反击绕开护链。',ambush:'标记远程主力位置后突袭：保留位移躲落点。',boss:'硬甲抵挡85%普攻，技能或持续伤害命中后破甲4秒。留灵能闪避或格挡。'};
 Object.values(CARDS).forEach(c=>{c.tags=[];if(c.poison||c.harvest||c.poisonGrow||c.poisonBurst)c.tags.push('孢毒');if(c.shieldStrike)c.tags.push('护甲转伤');if(c.single)c.tags.push('单体');if(c.burn)c.tags.push('点燃');if(c.stun)c.tags.push('打断');if(c.type==='dash')c.tags.push('位移');if(c.centerDamage)c.tags.push('单体爆发');if(c.type==='firefield'||c.type==='blast'&&!c.centerDamage&&!c.single)c.tags.push('范围压制');if(c.type==='shield'||c.type==='lure'||c.shield)c.tags.push('保护');if(c.type==='heal'||c.type==='healfield'||c.heal)c.tags.push('治疗');if(c.spread||c.pull||c.push||c.control||c.allySetupBonus)c.tags.push('协作');if(c.type==='pack')c.tags.push('召唤');});
 
@@ -157,6 +159,11 @@ for(const c of Object.values(CARDS)){
  if(old>0){c.damage=Math.round(old*1.4);c.desc=c.desc.replace(new RegExp('(?<![0-9.])'+old+'(?![0-9.])','g'),String(c.damage));}
  if(center){c.centerDamage=Math.round(center*1.4);c.desc=c.desc.replace(String(center),String(c.centerDamage));}
 }
+// Bonuses apply on impact, never on a preview or the hit that opens recovery.
+CARDS.toxinburst.recoveryNote='首领硬直中，毒层倍率由3升至4，保留毒层。';
+CARDS.shieldstrike.recoveryNote='首领硬直中，按全部盾量结算伤害，保留三分之一护盾。';
+CARDS.thunderwave.recoveryNote='首领硬直中施加麻痹可延长1.5秒，每次硬直限一次。';
+CARDS.meteor.recoveryNote='首领硬直中，中心命中的基础伤害额外提高20%，溅射不变。';
 CARDS.rush.desc='自身跃迁 · 落点伤害 '+CARDS.rush.damage+' / 护盾 '+CARDS.rush.shield;
 const MECHANICS={
  relay:{name:'同伴追击',text:'施加中毒、麻痹或牵制时留下6秒追击机会。另一只主力首次直接伤害技能命中，追加本招基础伤害50%（至少16）；按残响及遗物效力缩放，不消耗毒层或减速。每次施加、每个目标只可兑现一次，再次施加刷新而不叠存。与技能专属异常增伤取较高值，不重复加算。普攻和持续跳伤不兑现。'},
@@ -168,7 +175,7 @@ const MECHANICS={
  shield:{name:'护盾／援盾',text:'护盾累加，优先吸收伤害。4秒未获盾后，每秒衰减当前盾量的10%。同伴授予部分是援盾，自身新增盾不会冒充援盾。'},
  breach:{name:'破绽',text:'携带援盾使用位移技能，实际移动至少45且落点有敌人，消耗至多20护盾，施加5秒破绽。另一只主力的直接技能命中消耗破绽，追加至多24伤害，按消耗盾量缩放。基础闪避不产生破绽。'},
  harvest:{name:'收割',text:'命中消耗全部毒层，每层追加2伤害，不限制施毒者。未命中不消耗。'},
- armor:{name:'护甲转伤',text:'盾击按自身当前盾量追加50%伤害，不耗盾；碎甲重击命中时消耗全部盾，自加的盾每点转为1.5伤害，同伴授予的盾每点转为3伤害。均以实际命中时盾量计算。'},
+ armor:{name:'护甲转伤',text:'盾击按自身当前盾量追加50%伤害，不耗盾。碎甲重击消耗护盾，命中硬直首领可保留三分之一。自加的盾每点转为1.5伤害，同伴授予的盾每点转为3伤害。均以实际命中时盾量计算。'},
  displacement:{name:'位移／推拉',text:'自身位移受技能射程及合法落点限制。击退将敌人推离施法来源，聚拢将敌人拉向落点；地形会限制实际距离。位移本身不提供无敌。'},
  heal:{name:'治疗',text:'恢复生命但不超过当前生命上限。即时治疗见技能数值；持续治疗按每秒结算，不清除战后伤势。'},
  lure:{name:'诱饵',text:'引导附近敌人的后续选敌，已有蓄力落点不会因此改变。持续时间或生命耗尽后消失；全队同时只保留一个。'},
@@ -186,14 +193,14 @@ Object.entries(CARDS).forEach(([id,c])=>{
  if(c.stun){keys.push('stun');notes.push('眩晕'+c.stun+'秒，并打断蓄力。');}
  if(c.allySetupBonus){keys.push('setup');notes.push('异常增伤：同伴施加的中毒／麻痹／牵制满足条件，额外+'+c.allySetupBonus+'伤害，不随状态数量叠加。');}
  if(c.harvest){keys.push('harvest','poison');notes.push('收割全部毒层，每层+2伤害；可消费自身毒层。');}
- if(c.shieldStrike){keys.push('armor','shield');notes.push('护甲转伤：命中消耗所有护盾，自加盾×1.5，同伴授盾×3。');}
+ if(c.shieldStrike){keys.push('armor','shield');notes.push('护甲转伤，通常耗尽盾，自加盾×1.5，同伴授盾×3。');}
  if(c.type==='shield'||c.shield||c.allyShield){keys.push('shield');notes.push('护盾可累加；4秒未获盾后开始逐步衰减。');}
  if(c.type==='dash'&&!c.quickDodge){keys.push('displacement','breach');notes.push('携援盾位移至少45并命中落点，可消耗至多20盾施加5秒破绽。');}
  if(c.pull||c.push)keys.push('displacement');
  if(c.type==='heal'||c.type==='healfield')keys.push('heal');
  if(c.type==='lure')keys.push('lure');if(c.type==='pack')keys.push('summon');
  if(c.damage){keys.push('poison','breach');if(!c.harvest)notes.push('直接命中可消费同伴破绽，不会消耗毒层。');}
- c.mechanisms=[...new Set(keys)];c.ruleNotes=notes.join(' ');
+ c.mechanisms=[...new Set(keys)];if(c.recoveryNote)notes.push(c.recoveryNote);c.ruleNotes=notes.join(' ');
 });
 CARDS.thunderwave.desc='单体'+CARDS.thunderwave.damage+'伤害 · 眩晕0.4秒 · 麻痹4秒（移动减速35%）';
 CARDS.electroball.desc='单体'+CARDS.electroball.damage+'伤害 · 异常增伤+'+CARDS.electroball.allySetupBonus+'（要求同伴施加的异常）';
@@ -225,9 +232,9 @@ class Game {
  get siegeBoss(){return this.defenseTrial?this.units.find(u=>u.hp>0&&u.side&&u.special?.kind==='siege'):null;}
  supportBoss(){return this.units.find(u=>u.side&&u.kind==='boss'&&u.hp>0)||null;}
  supportChantTarget(){const boss=this.supportBoss();return boss&&(boss.empoweredUntil||0)<=this.time?boss:null;}
- openCounterWindow(u){u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
+ openCounterWindow(u){u.recoveryExtended=false;u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
- get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['焰弹和轰击灵核交替。守核时两只各命中或授盾一次，或用 3 费以上重招直接破招','守点重锤 / 远程焰弹','远程烈焰'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
+ get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['焰弹和轰击灵核交替。守核时两只各命中或授盾一次，或用 3 费以上重招直接破招','守点重锤 / 远程焰弹','远程烈焰','决战只需击败首领，或先打断蓄怒冲撞'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
  applyBuild(b){if(this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
  get partyCards(){return this.activeHeroes.flatMap(i=>this.loadouts[i]);}
@@ -235,6 +242,8 @@ class Game {
   if(this.phase!=='setup'||!Array.isArray(ids)||![2,3].includes(ids.length)||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!HEROES[i]))return false;
   this.activeHeroes=[...ids].sort();if(this.activeHeroes.some(i=>!this.placed[i]))this.quick();return true;
  }
+ get missionCount(){return this.arena==='clearing'?MISSIONS.length:3;}
+ get finale(){return this.arena==='clearing'&&this.mission.id==='hunt';}
  get mission(){return MISSIONS[this.wave];}
  random(){let t=this.randomState+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;}
  shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -288,7 +297,7 @@ class Game {
   if(this.wave===2){this.seal=this.unit({kind:'seal',name:'裂隙封印',hp:this.activeHeroes.length===2?400:530,atk:0,range:0,speed:0},this.mission.x,this.mission.y,1);this.units.push(this.seal);}
   this.message=this.mission.goal+'。上场主力全倒下立即失败。';return true;
  }
- spawn(k,l){const spec={...ENEMIES[k]};if(this.activeHeroes.length===2){spec.hp=Math.round(spec.hp*.8);spec.atk*=.85;}const u=this.unit(spec,900,LANES[l],1);u.lastHurt=this.time;u.attack=u.kind==='boss'?ENEMY_CADENCE.openingBossBasic:ENEMY_CADENCE.openingBasic;if(this.supportTrial)u.specialCooldown=k==='boss'?6:k==='priest'?0:2;this.units.push(u);return u;}
+ spawn(k,l){const spec={...ENEMIES[k]};if(this.finale&&k==='boss')spec.hp=1100;if(this.activeHeroes.length===2){spec.hp=Math.round(spec.hp*.8);spec.atk*=.85;}const u=this.unit(spec,900,LANES[l],1);u.lastHurt=this.time;u.attack=u.kind==='boss'?ENEMY_CADENCE.openingBossBasic:ENEMY_CADENCE.openingBasic;if(this.supportTrial)u.specialCooldown=k==='boss'?6:k==='priest'?0:2;this.units.push(u);return u;}
  refillDelay(c){return this.arena==='clearing'?(c.cost===1?2:c.cost===2?1:0):0;}
  refill(){
   for(let i=0;i<4;i++)if(!this.hand[i]){
@@ -432,7 +441,20 @@ class Game {
  }
  heal(u,n){if(u.hp<=0)return;const amount=Math.min(u.max-u.hp,n);u.hp+=amount;this.stats.healed+=amount;const row=this.battleLedger?.heroes.find(r=>r.hero===u.hero);if(row)row.healed+=amount;}
  active(mark){return mark&&mark.until>this.time;}
- burstDamage(c,u,potency){return (c.burstBase+u.poison.stacks*c.poisonBurst)*potency*this.power;}
+ recoveringBoss(u){return this.arena==='clearing'&&u?.kind==='boss'&&u.recovery>0;}
+ burstDamage(c,u,potency){
+  const ticks=c.poisonBurst+(this.recoveringBoss(u)?1:0);
+  return (c.burstBase+u.poison.stacks*ticks)*potency*this.power;
+ }
+ extendRecovery(u,potency){
+  if(!this.recoveringBoss(u)||u.recoveryExtended||u.hp<=0)return;
+  const extra=1.5*potency;
+  u.recovery+=extra;u.recoveryExtended=true;
+  if(u.counterUntil>this.time){
+   u.counterUntil+=extra;
+   this.nextThreatAt=Math.max(this.nextThreatAt,u.counterUntil);
+  }
+ }
  growthLayers(u,potency){return Math.max(1,Math.floor((u.poison.stacks+CARDS.proliferate.growBonus)*potency));}
  copyTarget(u){
   return this.units.filter(t=>t.side&&t.hp>0&&t!==u&&t.kind!=='seal')
@@ -517,7 +539,7 @@ class Game {
    if(other)highlighted.push(other);
    notes.push(other?'同步毒层至'+other.name+'，不降低已有毒层':'没有其他敌人，只给目标叠毒');
   }
-  if(c.shieldStrike)notes.push('命中消耗自身全部盾，当前可追加 '+Math.round(this.armorDamage(caster)*potency*this.power)+' 伤害');
+  if(c.shieldStrike)notes.push('按当前盾量可追加 '+Math.round(this.armorDamage(caster)*potency*this.power)+' 伤害');
   const name=id=>this.mains.find(u=>u.id===id)?.name||'同伴';
   if(c.type==='shield'){
    const friends=this.mains.filter(u=>u.hp>0&&u.id!==caster.id&&distance(u,point)<=c.r);
@@ -571,7 +593,7 @@ class Game {
   if(this.phase!=='battle'||u.hp<=0)return;
   if(u.side&&n>0&&source?.side===0){
    const exposed=source.direct&&(u.exposedUntil||0)>this.time,counter=this.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>this.time&&(source.feedbackType==='skill'||source.kind==='firefield');
-   if(this.arena==='clearing'&&u.kind==='boss'&&u.recovery>0&&source.heavy)n*=1.5;
+   if(this.recoveringBoss(u)&&source.heavy)n*=1.5;
    else if(exposed||counter)n*=1.25;
   }
   if(u.side&&n>0){
@@ -615,6 +637,7 @@ class Game {
   if(source)this.effects.push({kind:'line',x:source.x,y:source.y,tx:u.x,ty:u.y,side:source.side,life:.16,max:.16});
   if(this.coreActive&&this.core.hp<=0)this.finish(false,'灵核被摧毁。');
   else if(this.mains.length>0&&this.mains.every(h=>h.hp<=0))this.finish(false,'上场主力全部倒下。');
+  else if(this.finale&&u.side&&u.kind==='boss'&&u.hp<=0)this.finish(true,'决战首领已被击败。');
   else if(this.seal&&this.seal.hp<=0)this.finish(true,'裂隙封印已被摧毁。');
  }
  displace(u,x,y){if(!this.valid(x,y))return;u.x=x;u.y=y;u.lane=y<250?0:1;u.hold=2.5;u.manualPosition=true;u.autoPoint=null;}
@@ -695,11 +718,19 @@ class Game {
   const burning=[],center=c.centerRadius?this.meteorTarget(c,p):null;
   if(c.type==='blast')for(const u of this.skillTargets(c,p)){
    const burn=this.active(u.burn)&&u.burn.sourceId!==p.casterId?{...u.burn}:null;
-   let armorExtra=0;const caster=this.mains.find(h=>h.id===p.casterId);if(c.shieldStrike&&caster?.hp>0){const ward=this.wardInfo(caster),spent=caster.shield;armorExtra=this.armorDamage(caster)*s*this.power;caster.shield=0;if(caster.ward)caster.ward.amount=0;if(ward&&spent)this.cooperate('援盾碎甲',u,[ward.sourceId,p.casterId],p.id+':armor:'+u.id);}
+   const counter=this.recoveringBoss(u),caster=this.mains.find(h=>h.id===p.casterId);
+   let armorExtra=0;
+   if(c.shieldStrike&&caster?.hp>0){
+    const ward=this.wardInfo(caster),keep=counter?1/3:0;
+    armorExtra=this.armorDamage(caster)*s*this.power;
+    caster.shield*=keep;
+    if(caster.ward)caster.ward.amount*=keep;
+    if(ward)this.cooperate('援盾碎甲',u,[ward.sourceId,p.casterId],p.id+':armor:'+u.id);
+   }
    if(c.shieldBash&&caster)armorExtra=caster.shield*.5*s*this.power;
    if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=this.growthLayers(u,s);else this.hit(u,this.burstDamage(c,u,s),{...source,attackerId:p.casterId,heavy:true,feedbackType:'skill'});}continue;}
    const extra=c.detonate&&burn?c.detonate*s*this.power:0;
-   if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
+   if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage*(counter?1.2:1):c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
    if(c.expose&&u===center&&u.hp>0)u.exposedUntil=Math.max(u.exposedUntil||0,this.time+c.expose*s);
    if(c.stun){
@@ -707,7 +738,7 @@ class Game {
     u.stun=Math.max(u.stun,c.stun*s);
    }
    if(c.push)this.push(u,source,c.push*s);
-   if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal'){u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};this.markRelay(u,p);}
+   if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal'){if(c.controlKind==='paralysis')this.extendRecovery(u,s);u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};this.markRelay(u,p);}
    if(c.poison)this.applyPoison(u,p);
    if(c.poisonCopy&&this.active(u.poison)){
     const other=this.copyTarget(u);
@@ -770,6 +801,7 @@ class Game {
     const t=this.target(u,false);
     if(this.supportTrial&&t&&!t.objective&&distance(t,this.mission)<=165)
      return {kind:'slam',name:'重锤砸地',wind:2.7,range:75,r:78,damage:48,cooldown:9};
+    if(this.finale)return {kind:'bomb',name:'终焰',wind:2.8,range:350,r:88,damage:80,cooldown:9};
     return {kind:'bomb',name:['焰弹','守区焰弹','烈焰爆发'][this.wave],wind:2.8,range:350,r:80,damage:this.wave===2?70:48,cooldown:9};
    }
    if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.6,range:305,r:74,damage:32,cooldown:10};
@@ -865,7 +897,7 @@ class Game {
   if(kind==='charge')for(let i=0;i<=20;i++)if(!this.valid(u.x+(p.x-u.x)*i/20,u.y+(p.y-u.y)*i/20))return false;
   p.rage=u.rage||0;p.damage*=1+p.rage*.2;if(kind!=='chant'&&(u.empoweredUntil||0)>this.time){p.damage*=1.25;u.empoweredUntil=0;}
   if(this.defenseTrial&&u.kind==='boss')u.siegeNext=kind!=='siege';
-  u.special=p;u.lastSpecialAt=this.time;u.specialCooldown=spec.cooldown;this.nextThreatAt=this.time+spec.wind+ENEMY_CADENCE.tellGap;return true;
+  u.recoveryExtended=false;u.special=p;u.lastSpecialAt=this.time;u.specialCooldown=spec.cooldown;this.nextThreatAt=this.time+spec.wind+ENEMY_CADENCE.tellGap;return true;
  }
  specialContains(p,t){
   if(p.kind!=='charge')return distance(p,t)<=p.r;
@@ -924,6 +956,7 @@ class Game {
    if(this.arena==='clearing')return candidates[0]||null;
    return this.core;
   }
+  if(this.finale)return candidates[0]||null;
   if(this.defenseTrial&&this.units.some(e=>e.side&&e.kind==='boss'&&e.hp>0&&(e.siegeNext||e.special?.kind==='siege')))return candidates[0]||null;
   if(this.wave===1)return {...this.mission,objective:true};
   if(this.wave===2)return this.seal;
@@ -1027,18 +1060,30 @@ class Game {
   if(this.phase!=='battle')return;
   if(this.arena==='clearing')for(const h of this.mains){h.braceUntil=0;this.restCaster(h.id);}
   if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
-  this.phase=success?(this.wave===2?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
+  this.phase=success?(this.wave===this.missionCount-1?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
+ }
+ campPreview(i){
+  const max=HEROES[i].hp+(this.relics.includes('vital')?35:0);
+  const before=this.journeyHP(i);
+  const after=Math.min(max,(this.arena==='clearing'?before:max-this.damageCarry[i])+Math.ceil(max*(this.arena==='clearing'?.25:.4)));
+  return {max,before,after};
  }
  healWound(i){
   if(this.phase!=='reward'||!HEROES[i]||this.campHealUsed||(!this.wounds[i]&&!this.damageCarry[i]))return false;
-  this.wounds[i]=false;this.damageCarry[i]=Math.max(0,this.damageCarry[i]-Math.ceil(this.journeyMax(i)*.4));this.campHealUsed=true;return this.leaveCamp();
+  const {max,after}=this.campPreview(i);
+  this.wounds[i]=false;this.damageCarry[i]=max-after;this.campHealUsed=true;return this.leaveCamp();
  }
  choose(id){
   if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!RELICS.some(r=>r.id===id))return false;
-  this.relics.push(id);if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
+  // Vitality expands capacity. Carry existing wounds through the new maximum.
+  const before=id==='vital'&&this.arena==='clearing'?HEROES.map((_,i)=>this.journeyHP(i)):null;
+  this.relics.push(id);
+  if(before)before.forEach((hp,i)=>{this.damageCarry[i]=Math.max(0,this.journeyMax(i)-hp-10);});
+  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
  }
  leaveCamp(){
+  if(this.phase!=='reward'||this.wave>=this.missionCount-1)return false;
   this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
   this.hand=[];this.refilling=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
   this.message='下一关 · '+this.mission.goal+'。损血保留，可调整阵型与配招。';return true;
