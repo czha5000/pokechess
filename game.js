@@ -561,6 +561,16 @@ class Game {
    }
    const guard=this.guardFor(u);if(guard){const blocked=Math.min(n,guard.guardBank);guard.guardBank-=blocked;n-=blocked;}
   }
+  if(this.arena==='clearing'&&u.hero!==undefined&&source?.side===1&&n>0&&
+     (source.direct||source.feedbackType==='enemy-skill')){
+   const defended=this.isBraced(u);
+   if(defended){
+    const taken=this.bracedDamage(u,n);
+    if(this.battleLedger)this.battleLedger.prevented=(this.battleLedger.prevented||0)+n-taken;
+    n=taken;u.braceUntil=0;
+   }
+   if(defended||source.feedbackType==='enemy-skill')this.easeFatigue(u);
+  }
   const absorbed=Math.min(u.shield||0,n);if(u.ward)u.ward.amount=Math.max(0,u.ward.amount-absorbed);u.shield=Math.max(0,(u.shield||0)-absorbed);n-=absorbed;
   const done=Math.min(u.hp,n);u.hp=Math.max(0,u.hp-n);u.flash=.13;
   if(u.side===1&&source?.side===0){this.stats.damage+=done;if(this.battleLedger){const kind=['skill','poison'].includes(source.feedbackType)?source.feedbackType:source.hitToken?.startsWith('a')?'basic':'other';this.battleLedger.damage[kind]+=done;}}
@@ -616,7 +626,7 @@ class Game {
    const remaining=shields.map(h=>{
     const shield=h.shield*Math.pow(.9,Math.max(0,delay-h.shieldTime));
     const gain=((c.allyShield||c.amount)+(c.doubleShield?shield:0))*(p.echo?.45:1);
-    return Math.max(0,intent.damage-(shield+gain)*Math.pow(.9,Math.max(0,intent.wait-delay-4)));
+    return Math.max(0,this.bracedDamage(h,intent.damage,intent.wait)-(shield+gain)*Math.pow(.9,Math.max(0,intent.wait-delay-4)));
    });
    const loss=Math.ceil(remaining.reduce((sum,n)=>sum+n,0));
    return loss?'受盾者仍损 '+loss:'受盾者可全挡';
@@ -641,7 +651,9 @@ class Game {
   const cast=boss.special;
   if(answer==='first'){cast.firstCaster=p.casterId;return;}
   const linked=cast.firstCaster&&cast.firstCaster!==p.casterId&&CARDS[p.card].cost<3&&!CARDS[p.card].stun;
+  this.restCaster(p.casterId);
   if(linked){
+   this.restCaster(cast.firstCaster);
    this.cooperate('双兽破招',boss,[cast.firstCaster,p.casterId],cast.id);
    this.battleLedger.links=(this.battleLedger.links||0)+1;
   }
@@ -664,7 +676,11 @@ class Game {
    if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage:c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
    if(c.expose&&u===center&&u.hp>0)u.exposedUntil=Math.max(u.exposedUntil||0,this.time+c.expose*s);
-   if(c.stun)u.stun=Math.max(u.stun,c.stun*s);if(c.push)this.push(u,source,c.push*s);
+   if(c.stun){
+    if(u.special&&u.hp>0&&!u.stun)u.special.interruptBy=p.casterId;
+    u.stun=Math.max(u.stun,c.stun*s);
+   }
+   if(c.push)this.push(u,source,c.push*s);
    if(c.pull)this.push(u,p,-c.pull*s);if(c.control&&u.kind!=='seal'){u.controlTag={kind:c.controlKind,sourceId:p.casterId,token:p.id,strength:s,until:this.time+c.control*s};this.markRelay(u,p);}
    if(c.poison)this.applyPoison(u,p);
    if(c.poisonSeed&&u.hp>0)(u.poisonSeeds??=[]).push({id:p.id,card:p.card,casterId:p.casterId,potency:s,nextTick:this.time+2,remaining:c.poisonSeed});
@@ -827,7 +843,7 @@ class Game {
  specialDamage(p){return p.damage*(this.activeHeroes.length===2&&p.kind!=='siege'?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
-  if(u.stun>0){u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
+  if(u.stun>0){if(p.interruptBy)this.restCaster(p.interruptBy);u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
   p.wait-=dt;
   // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
   if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
@@ -835,7 +851,22 @@ class Game {
   u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;if(this.battleLedger?.enemy)this.battleLedger.enemy.special.count++;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
   if(p.kind==='chant'){if(this.supportTrial){const t=this.supportBoss();if(t&&t.id===p.targetId&&distance(t,u)<=420){t.empoweredUntil=this.time+30;t.linkOwner=u.id;t.linkUntil=this.time+30;}}else for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
   let blocked=false,hits=0,allShielded=true;
-  for(const t of this.coreActive?[...this.units,this.core]:this.units)if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);hits++;if((t.shield||0)<damage)allShielded=false;if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  for(const t of this.coreActive?[...this.units,this.core]:this.units){
+   if(!p.damage||t.hp<=0||t.side)continue;
+   if(!this.specialContains(p,t)){
+    // Settle once per completed warning. Re-entry and cancelled casts do not count.
+    if(p.evadedBy?.[t.id]!=null){
+     t.fatigue=Math.min(2,(t.fatigue||0)+1);
+     t.restAt=p.evadedBy[t.id]+this.restInterval;
+    }
+    continue;
+   }
+   const damage=this.bracedDamage(t,this.specialDamage(p));
+   hits++;
+   if((t.shield||0)<damage)allShielded=false;
+   if(t.hero!==undefined&&t.shield>=damage)blocked=true;
+   this.hit(t,this.specialDamage(p),{...u,moveName:p.name,feedbackType:'enemy-skill'});
+  }
   const trialBoss=this.supportTrial&&u.kind==='boss'&&p.damage>0;if(trialBoss)blocked=hits>0&&allShielded;
   if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
@@ -868,7 +899,7 @@ class Game {
  incoming(u,padding=0){
   if(!u||u.hp<=0)return null;
   const p=this.units.find(e=>e.hp>0&&e.side&&e.special?.damage>0&&this.specialContains({...e.special,r:e.special.r+padding},u))?.special;
-  if(!p)return null;const damage=this.specialDamage(p),shield=u.shield*Math.pow(.9,Math.max(0,p.wait-u.shieldTime));
+  if(!p)return null;const damage=this.bracedDamage(u,this.specialDamage(p),p.wait),shield=u.shield*Math.pow(.9,Math.max(0,p.wait-u.shieldTime));
   return {id:p.id,wait:p.wait,damage,shield:Math.min(shield,damage),loss:Math.max(0,damage-shield)};
  }
  enemyMove(u,t,dt){
@@ -961,6 +992,7 @@ class Game {
  journeyHP(i){return Math.max(1,this.journeyMax(i)-(this.damageCarry[i]||0));}
  finish(success,reason){
   if(this.phase!=='battle')return;
+  if(this.arena==='clearing')for(const h of this.mains){h.braceUntil=0;this.restCaster(h.id);}
   if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
   this.phase=success?(this.wave===2?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
@@ -978,6 +1010,35 @@ class Game {
   this.hand=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
   this.message='下一关 · '+this.mission.goal+'。损血保留，可调整阵型与配招。';return true;
  }
+ // The portrait quotes the next escape, ordinary positioning outside a tell costs one.
+ dodgeCost(u){return 1+(this.arena==='clearing'&&u?u.fatigue||0:0);}
+ moveCost(u){return this.incoming(u)?this.dodgeCost(u):1;}
+ restCaster(id){
+  if(this.arena!=='clearing')return;
+  const h=this.mains.find(u=>u.id===id);
+  if(h){h.fatigue=0;h.restAt=0;}
+ }
+ easeFatigue(h){
+  if(!h.fatigue)return;
+  h.fatigue--;
+  if(!h.fatigue)h.restAt=0;
+ }
+ isBraced(u,delay=0){
+  return this.arena==='clearing'&&u?.hp>0&&u.braceUntil>0&&u.braceUntil>=this.time+delay-1e-8;
+ }
+ bracedDamage(u,damage,delay=0){return this.isBraced(u,delay)?damage*.4:damage;}
+ brace(id){
+  const h=this.mains.find(u=>u.id===id);
+  if(this.arena!=='clearing'||this.phase!=='battle'||this.paused||!h||h.hp<=0||h.stun>0)return this.fail('当前无法防御');
+  if(this.isBraced(h))return this.fail('已在防御中');
+  if(this.availableEnergy<1)return this.fail('防御需要 1 费');
+  this.energy--;h.braceUntil=this.time+3;
+  this.battleLedger.spent.defense++;
+  this.battleLedger.braces=(this.battleLedger.braces||0)+1;
+  this.message=h.name+'防御 · 下次受击减伤 60%';
+  return true;
+ }
+ get restInterval(){return 20;}
  get dodgeRange(){return this.arena==='clearing'?115:85;}
  escapePreview(id){
   const u=this.mains.find(u=>u.id===id),hazards=this.units.filter(e=>e.hp>0&&e.side&&e.special?.damage>0).map(e=>e.special);
@@ -996,16 +1057,22 @@ class Game {
   const slot=-1,echo=false;
   const range=this.dodgeRange*(echo?.7:1);if(!Number.isFinite(x)||!Number.isFinite(y))return {valid:false,reason:'无效落点。',caster:u,x:u.x,y:u.y};
   const d=distance(u,{x,y}),scale=d>range?range/d:1,point={x:u.x+(x-u.x)*scale,y:u.y+(y-u.y)*scale};let reason='';
-  const ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+CARDS[o.card].cost,0);
-  if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<1)reason='闪避需要1点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点必须是陆地或桥面。';
-  return {...point,caster:u,casterId:u.id,valid:!reason,reason,range,slot,card:'sidestep',echo,coop:{text:'仅消耗1灵能；取消前摇不退费，无无敌或护盾',targets:[],links:[]}};
+  const cost=this.moveCost(u),ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+CARDS[o.card].cost,0);
+  if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<cost)reason='闪避需要'+cost+'点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点必须是陆地或桥面。';
+  return {...point,caster:u,casterId:u.id,cost,valid:!reason,reason,range,slot,card:'sidestep',echo,coop:{text:'消耗'+cost+'灵能；取消前摇不退费，无无敌或护盾',targets:[],links:[]}};
  }
  dodge(id,x,y,slot){
   const p=this.dodgePreview(id,x,y,slot);if(!p.valid)return this.fail(p.reason);const u=p.caster;
   for(const o of [...this.orders])if(o.casterId===id)this.cancelOrder(o.slot);
   const cancelled=this.pending.filter(a=>a.casterId===id&&a.stage==='windup');for(const a of cancelled)this.discard.push(a.card);this.pending=this.pending.filter(a=>!cancelled.includes(a));u.busy=null;
-  this.energy-=1;if(this.battleLedger)this.battleLedger.spent.dodge+=1;this.stats.dodges=(this.stats.dodges||0)+1;
-  this.displace(u,p.x,p.y);this.message=u.name+'闪避 · 消耗1灵能'+(cancelled.length?' · 取消施法，原费用不退':'');this.effects.push({kind:'dodge',x:u.x,y:u.y,r:24,life:.3,max:.3});return true;
+  if(this.arena==='clearing')for(const e of this.units){
+   const hit=e.special;
+   if(e.hp>0&&hit?.damage>0&&this.specialContains(hit,u)&&!this.specialContains(hit,p)){
+    (hit.evadedBy??={})[id]=this.time;
+   }
+  }
+  this.energy-=p.cost;if(this.battleLedger)this.battleLedger.spent.dodge+=p.cost;this.stats.dodges=(this.stats.dodges||0)+1;
+  this.displace(u,p.x,p.y);this.message=u.name+'闪避 · 消耗'+p.cost+'灵能'+(cancelled.length?' · 取消施法，原费用不退':'');this.effects.push({kind:'dodge',x:u.x,y:u.y,r:24,life:.3,max:.3});return true;
  }
  requestPause(){
   if(this.phase!=='battle')return false;
@@ -1024,6 +1091,12 @@ class Game {
   if(this.phase!=='battle'||this.paused||!Number.isFinite(dt)||dt<=0)return;
   if(this.arena==='clearing')this.advanceWarnings(dt);
   this.time+=dt;this.waveTime+=dt;
+  if(this.arena==='clearing')for(const h of this.mains){
+   while(h.fatigue&&h.restAt>0&&this.time+1e-8>=h.restAt){
+    this.easeFatigue(h);
+    if(h.fatigue)h.restAt+=this.restInterval;
+   }
+  }
   this.energy=Math.min(this.maxEnergy,this.energy+this.naturalRegen*dt);
   this.captureCooldown=Math.max(0,this.captureCooldown-dt);
   this.effects.forEach(f=>f.life-=dt);this.effects=this.effects.filter(f=>f.life>0);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v45-1deb08f8fb.js';
+import {woodland,referenceBounds} from './woodland.v46-40b7ec8831.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -30,7 +30,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   zone.classList.toggle('imminent',p.wait<=.7);
   if(aiming||game.paused)return;
   game.mains.forEach((u,i)=>{
-   if(!(game.incoming(u)?.loss>0))return;
+   if(!(game.incoming(u)?.loss>0)||game.isBraced(u,p.wait))return;
    const dest=game.escapePreview(u.id);
    if(!dest.valid)return;
    if(!exits[i]){
@@ -242,7 +242,8 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   const statusEl=a.el.querySelector('.state-badge');statusEl.hidden=!u.side||!cue;statusEl.textContent=cue?.[0]||'';statusEl.title=cue?.[1]||'';statusEl.classList.toggle('counter-ready',!!counter);statusEl.classList.toggle('recovering',u.recovery>0&&!counter);statusEl.classList.toggle('empowered',!!empowered&&!counter&&!(u.recovery>0));
   a.el.querySelector('small').textContent='';
   effect(u.id+'team','ring',u.x,u.y,u.kind==='boss'?43:25,u.side?'#f19882':'#9aefff',.85);
-  if(!u.side&&u.hero!==undefined){const color=incoming?(incoming.loss>0?'#ff566a':'#9be8ff'):'#9aefff';effect(u.id+'ally-inner','ring',u.x,u.y,19,color,.9);beam(u.id+'ally-left',{x:u.x-32,y:u.y-9},{x:u.x-32,y:u.y+9},color,1,.035);beam(u.id+'ally-right',{x:u.x+32,y:u.y-9},{x:u.x+32,y:u.y+9},color,1,.035);}
+  if(!u.side&&u.hero!==undefined){const color=game.isBraced(u)?'#78d9ff':incoming?(incoming.loss>0?'#ff566a':'#9be8ff'):'#9aefff';effect(u.id+'ally-inner','ring',u.x,u.y,game.isBraced(u)?30:19,color,.9);
+   if(game.isBraced(u))effect(u.id+'braced','disk',u.x,u.y,30,color,.3,.03);beam(u.id+'ally-left',{x:u.x-32,y:u.y-9},{x:u.x-32,y:u.y+9},color,1,.035);beam(u.id+'ally-right',{x:u.x+32,y:u.y-9},{x:u.x+32,y:u.y+9},color,1,.035);}
   if(u.shield>0)effect(u.id+'shield','orb',u.x,u.y,34,'#8cddf1',.12,h*.45);
  }
 
