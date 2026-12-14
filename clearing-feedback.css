@@ -432,3 +432,50 @@ body[data-arena=clearing] #hand .refill-clock{
 }
 body[data-arena=clearing] .world-unit.enemy:not(.is-setup)>.forecast-copy{top:15px}
 body[data-arena=clearing] .state-badge.recovering{background:#123f3bea;color:#c7ffe7;border:1px solid #7cd7bc;font-weight:700}
+/* Camp choices share a single row on landscape phones. No additional live toolbar. */
+#sheet:has(.relic-draft){background:linear-gradient(145deg,#1c3b32,#102822 75%);border:1px solid #8b9671;border-radius:18px}
+#sheet .camp-title{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;margin-bottom:12px}
+#sheet .camp-title span{font:700 11px/1.35 system-ui;letter-spacing:1.6px;color:#ceb583}
+body[data-arena=clearing] #sheet .camp-title h2{margin:2px 0 0;font-size:clamp(19px,3vw,25px);line-height:1.2;letter-spacing:1px}
+.camp-title small{color:#c2d8cb;font:500 12px/1.55 system-ui;text-align:right}
+.relic-draft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.relic-icon{display:inline-grid;place-items:center;position:relative;flex:none;width:52px;height:52px;box-sizing:border-box;color:var(--gem);border-radius:50%;
+ background:radial-gradient(ellipse at 40% 20%,#386052 0%,#183932 49%,#0e211d 95%);border:1px solid color-mix(in srgb,var(--gem),#172519 34%);box-shadow:inset 0 0 0 3px #102824aa,0 2px 6px #0515106b}
+.relic-icon svg{width:76%;height:76%;filter:drop-shadow(0 2px 1px #04141480)}
+body[data-arena=clearing] #sheet .relic-choice{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;
+ padding:14px 12px 16px;white-space:normal;color:#f5efd6;text-align:center;border-radius:13px;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--gem) 19%,#1a302b),transparent 72%),#19362e;
+ border:1px solid color-mix(in srgb,var(--gem) 42%,#20392a);box-shadow:inset 0 0 0 3px #132c2588,0 2px 0 #061d17}
+#sheet .relic-choice .relic-tag{position:absolute;top:9px;left:10px;color:var(--gem);font-weight:600;font-size:11px}
+#sheet .relic-choice b{font-size:16px;letter-spacing:.5px;color:#fff1ce}
+#sheet .relic-choice small{font:500 13px/1.45 system-ui;color:#dfeddf;max-width:23em;text-wrap:pretty}
+body[data-arena=clearing] #sheet .relic-choice:is(:hover,:focus-visible){border-color:var(--gem);box-shadow:inset 0 0 0 2px #c3e4c322,0 0 12px #e1f3ae22}
+#sheet .relic-choice:active{transform:translateY(1px)}
+.camp-heal{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;margin:12px 0 4px;text-align:left}
+.camp-heal>span{align-self:center;color:#cfdbce;font-size:11px;line-height:1.5;padding:0 6px}
+body[data-arena=clearing] #sheet .camp-heal button{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;flex:1 1 145px;border-radius:10px;padding:8px;background:#274a3d;color:#d3ebdf;border:1px solid #608575;white-space:normal;min-height:44px}
+.camp-heal b{font-size:13px;color:#d4f5ca}
+.camp-heal small{font:500 12px/1.4 system-ui}
+.relic-shelf{margin:10px 0;padding:8px 10px;color:#c9dfce;background:#0c211c91;border:1px solid #537364;border-radius:10px;text-align:left;font:500 12px/1.45 system-ui}
+.relic-shelf summary{font-weight:700;color:#edd9ab;cursor:pointer}
+.relic-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.relic-row b{color:#ffedcc;font-size:13px}
+.relic-row small{display:block;color:#d6e7db;font-size:12px}
+.relic-row em{font-style:normal;color:#a3e7c1;padding-left:5px}
+.relic-row .relic-icon{width:32px;height:32px}
+#relic-feedback{display:flex;gap:6px;align-items:center;position:absolute;top:9%;right:2%;padding:4px 10px 4px 4px;border-radius:24px;background:#10291fee;border:1px solid #94875c;color:#ffebbc;pointer-events:none;z-index:6;font:600 11px/1 system-ui}
+#relic-feedback[hidden]{display:none}
+#relic-feedback .relic-icon{width:23px;height:23px}
+#relic-feedback span:last-child{color:#b5f4cf}
+@media(max-width:780px),(max-height:430px){
+ #sheet .camp-title{margin-bottom:8px}
+ .relic-draft{gap:7px}
+ body[data-arena=clearing] #sheet .relic-choice{gap:4px;padding:9px 8px 11px}
+ #sheet .relic-choice .relic-icon{width:42px;height:42px}
+ #sheet .relic-choice b{font-size:14px}
+ #sheet .relic-choice small{font-size:12px;line-height:1.4}
+ .camp-heal{margin-top:8px}
+ .relic-shelf{margin:7px 0}
+ #relic-feedback{top:40px}
+}

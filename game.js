@@ -107,11 +107,43 @@ TACTICS.tactical.loadouts[0]=['waterneedle','shell','tide','rush'];TACTICS.tacti
 Object.values(TACTICS).forEach(t=>t.loadouts=t.loadouts.map(upgradeLoadout));
 TACTICS.tactical.guide='输出、防御和闪避共享灵能。闪避按疲劳耗1至3费，不占手牌。首领硬直时瞄准中心打出破坏光线。';
 const RELICS = [
- {id:'counterflow',name:'反击蓄能器',desc:'任一主力用盾完整挡下敌人大招后返还2灵能（一次招式只返一次，上限8）；代价：自然回能降低20%，与泉眼相乘'},
- {id:'power',name:'雷火铭文',desc:'所有技能伤害 +20%（残响仅结算一次）'},
- {id:'flow',name:'灵能泉眼',desc:'自然回能提高25%，与反击蓄能器等其他回能修正相乘'},
- {id:'vital',name:'生命枝芽',desc:'上场主力最大生命 +35'}
+ {id:'counterflow',name:'反击蓄能器',tag:'格挡',desc:'用盾完整挡下大招返 2 费，同一招只返一次。',fits:c=>c.type==='shield'||c.allyShield||c.shield},
+ {id:'power',name:'雷火铭文',tag:'强攻',desc:'技能伤害和自然毒伤提高 20%。'},
+ {id:'flow',name:'灵能泉眼',tag:'回能',desc:'自然回能速度提高 25%，灵能上限不变。'},
+ {id:'vital',name:'生命枝芽',tag:'生存',desc:'全队生命上限 +35，立刻各恢复 10 生命，保留伤势。'},
+ {id:'dew',name:'晨露瓶',tag:'先手',desc:'每场开局多 2 费，灵能上限不变。'},
+ {id:'feather',name:'逐风羽',tag:'闪避',desc:'每只主力每场首次成功闪避不涨疲劳。照常扣费。'},
+ {id:'mirror',name:'回光镜',tag:'防御',desc:'主动防御接住攻击后，自身获得 14 点盾。'},
+ {id:'twin',name:'双生铃',tag:'换手',desc:'出牌后 5 秒内换同伴出 3 费以上牌，返 1 费。冷却 8 秒。',fits:c=>c.cost>=3},
+ {id:'amber',name:'凝毒琥珀',tag:'长毒',desc:'同一目标每跳毒两次，第二次不掉层。清毒后重计。',fits:c=>c.poison},
+ {id:'spore',name:'孢子荚',tag:'起毒',desc:'直接向未中毒目标施毒时额外叠 3 层。扩散副目标和毒种后续无效。',fits:c=>c.poison},
+ {id:'anvil',name:'同心扣',tag:'援盾',desc:'给同伴加盾时，额外给予 8 点援盾。自加盾无效。',fits:c=>c.type==='shield'||c.allyShield},
+ {id:'arc',name:'共鸣石',tag:'追击',desc:'另一只主力兑现 ✦ 同伴追击时，额外造成 18 基础伤害。',fits:c=>c.poison||c.control},
+ {id:'prism',name:'裂星棱镜',tag:'重击',desc:'每轮首领硬直期间，首次用 3 费以上技能造成伤害时，额外增加 30 伤害。',fits:c=>c.cost>=3&&(c.damage||c.poisonBurst)},
+ {id:'chime',name:'断咏钟',tag:'打断',desc:'用眩晕打断一次敌人蓄力，返 1 费。空放无效。',fits:c=>c.stun}
 ];
+const RELIC_BY_ID=Object.fromEntries(RELICS.map(r=>[r.id,r]));
+function fitsRelic(r,ids){
+ const cards=ids.map(id=>CARDS[id]);
+ return (!r.fits||cards.some(r.fits))&&(r.id!=='arc'||cards.some(c=>c.damage));
+}
+// Roll once on victory. Loot never consumes the deck or combat RNG stream.
+function draftRelics(g){
+ const owned=new Set(g.relics),previous=new Set(g.previousOffers);
+ const loot={randomState:(g.seed^Math.imul(g.wave+1,0x9e3779b9))>>>0};
+ const pool=RELICS.filter(r=>!owned.has(r.id)&&fitsRelic(r,g.partyCards));
+ const result=[];
+ function take(test){
+  const list=pool.filter(r=>!result.includes(r.id)&&test(r));
+  const fresh=list.filter(r=>!previous.has(r.id)),picks=fresh.length?fresh:list;
+  if(!picks.length)return;
+  result.push(picks[Math.floor(Game.prototype.random.call(loot)*picks.length)].id);
+ }
+ take(r=>r.fits);
+ take(r=>!r.fits);
+ while(result.length<3&&result.length<pool.length)take(()=>true);
+ return result;
+}
 const MISSIONS = [
  {id:'guard',name:'溪口守卫',goal:'击败首领与一名随从，守住灵核',limit:150},
  {id:'occupy',name:'夺取风眼',goal:'主力占据风眼累计 14 秒，敌人在圈内时停计',limit:150,x:660,y:155,r:88,required:14},
@@ -216,7 +248,7 @@ class Game {
   this.activeHeroes=[0,1,2];this.placed=HEROES.map(()=>null); this.loadouts=HEROES.map(h=>h.skills.slice(0,4));
   this.tactic=null;this.coopEvents=[];this.coopSeen=new Set();
   this.hand=[]; this.refilling=[]; this.deck=[]; this.discard=[]; this.mulliganUsed=false;
-  this.damageCarry=HEROES.map(()=>0);this.relics=[]; this.wounds=HEROES.map(()=>false); this.captured=[]; this.captureCooldown=0;
+  this.damageCarry=HEROES.map(()=>0);this.relics=[];this.relicOffers=[];this.previousOffers=[];this.lastRelic=null; this.wounds=HEROES.map(()=>false); this.captured=[]; this.captureCooldown=0;
   this.stats={played:0,damage:0,healed:0,lured:0,captureAttempts:0,captures:0,cooperations:0,trios:0,coopDamage:0};
   this.message='七只候选精灵，上场两或三只，每只四招。';
  }
@@ -232,7 +264,7 @@ class Game {
  get siegeBoss(){return this.defenseTrial?this.units.find(u=>u.hp>0&&u.side&&u.special?.kind==='siege'):null;}
  supportBoss(){return this.units.find(u=>u.side&&u.kind==='boss'&&u.hp>0)||null;}
  supportChantTarget(){const boss=this.supportBoss();return boss&&(boss.empoweredUntil||0)<=this.time?boss:null;}
- openCounterWindow(u){u.recoveryExtended=false;u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
+ openCounterWindow(u){u.recoveryExtended=false;u.prismUsed=false;u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
  get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['焰弹和轰击灵核交替。守核时两只各命中或授盾一次，或用 3 费以上重招直接破招','守点重锤 / 远程焰弹','远程烈焰','决战只需击败首领，或先打断蓄怒冲撞'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
@@ -241,6 +273,21 @@ class Game {
  setParty(ids){
   if(this.phase!=='setup'||!Array.isArray(ids)||![2,3].includes(ids.length)||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!HEROES[i]))return false;
   this.activeHeroes=[...ids].sort();if(this.activeHeroes.some(i=>!this.placed[i]))this.quick();return true;
+ }
+ get rewardRelics(){
+  if(this.arena==='clearing')return this.relicOffers.map(id=>RELIC_BY_ID[id]);
+  return RELICS.slice(0,4).filter(r=>!this.relics.includes(r.id)).map(r=>r.id==='counterflow'?{...r,desc:r.desc+'自然回能 −20%。'}:r.id==='vital'?{...r,desc:'上场主力最大生命 +35'}:r);
+ }
+ triggerRelic(id,value,unit){
+  const l=this.battleLedger;if(!l)return;
+  const row=l.relicLog[id]??={count:0,total:0,unit};
+  row.count++;row.total+=value;
+  this.lastRelic={id,value,unit,at:this.time};
+ }
+ relicRefund(id,amount){
+  const gain=Math.max(0,Math.min(amount,this.maxEnergy-this.energy));
+  this.energy+=gain;this.battleLedger.relicEnergy+=gain;
+  this.triggerRelic(id,gain,'费');
  }
  get missionCount(){return this.arena==='clearing'?MISSIONS.length:3;}
  get finale(){return this.arena==='clearing'&&this.mission.id==='hunt';}
@@ -275,7 +322,7 @@ class Game {
   });
   this.units=[...this.mains];this.fields=[];this.effects=[];this.pending=[];this.orders=[];this.discard=[];this.coopEvents=[];this.coopSeen.clear();
   this.refilling=[];this.deck=this.shuffle(this.partyCards);this.hand=this.deck.splice(0,4);
-  this.phase='opening';this.mulliganUsed=false;this.waveTime=0;this.energy=this.openingEnergy;this.control=0;
+  this.phase='opening';this.mulliganUsed=false;this.waveTime=0;this.energy=Math.min(this.maxEnergy,this.openingEnergy+(this.relics.includes('dew')?2:0));this.control=0;
   this.core.hp=this.core.max;this.captureCooldown=0;this.nextThreatAt=0;this.seal=null;
   this.message='最多选择两张换掉，或直接保留。确认后立刻开战。';return true;
  }
@@ -285,7 +332,9 @@ class Game {
   for(const i of slots)this.hand[i]=this.deck.shift();
   this.deck.push(...removed);this.shuffle(this.deck);this.mulliganUsed=true;
   this.phase='battle';this.paused=false;this.pauseSource=null;this.pauseRemaining=12;
-  this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,time:0};
+  this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,relicLog:{},time:0};
+  this.lastRelic=null;
+  if(this.relics.includes('dew'))this.triggerRelic('dew',this.energy-this.openingEnergy,'费');
   const waves=WAVE_PLANS[this.wave];
   this.schedule=waves.map(([t,k,l,x,y])=>({t,k,l,x,y}));
   // The default formation should see the full orange cue before the opening cast.
@@ -409,6 +458,13 @@ class Game {
   const id=this.hand[slot],c=CARDS[id],caster=p.caster;
   if(c.quickDodge)return this.dodge(caster.id,x,y,slot);
   this.energy-=c.cost;if(this.battleLedger)this.battleLedger.spent[['shield','heal','healfield','lure'].includes(c.type)?'defense':'offense']+=c.cost;this.hand[slot]=null;this.stats.played++;
+  if(this.relics.includes('twin')){
+   const ledger=this.battleLedger,prev=ledger.lastCast;
+   if(c.cost>=3&&prev&&prev.id!==caster.id&&this.time-prev.at<=5&&this.time>=(ledger.bellReady||0)){
+    this.relicRefund('twin',1);ledger.bellReady=this.time+8;
+   }
+   ledger.lastCast={id:caster.id,at:this.time};
+  }
   // Only a paid cast starts a wait. Orders can still be cancelled for free.
   const delay=this.refillDelay(c);
   if(delay)this.refilling[slot]={delay,until:this.time+delay};
@@ -463,7 +519,11 @@ class Game {
  armorDamage(u){const aid=Math.min(u.shield,this.wardInfo(u)?.amount||0);return (u.shield-aid)*1.5+aid*3;}
  wardInfo(u){return u.shield>0&&u.ward?.amount>0&&u.ward.sourceId!==u.id?u.ward:null;}
  grantShield(u,amount,sourceId){
-  if(!(amount>0)||u.hp<=0)return;u.shield+=amount;u.shieldTime=4;
+  if(!(amount>0)||u.hp<=0)return;
+  if(!u.side&&u.hero!==undefined&&sourceId!==u.id&&this.relics.includes('anvil')&&this.mains.some(h=>h.id===sourceId)){
+   amount+=8;this.triggerRelic('anvil',8,'盾');
+  }
+  u.shield+=amount;u.shieldTime=4;
   if(sourceId!==u.id)u.ward={sourceId,amount:Math.min(u.shield,(u.ward?.amount||0)+amount),until:Infinity};
  }
  applyBurn(u,burn){
@@ -483,7 +543,8 @@ class Game {
   if(u.hp<=0||amount<=0)return;
   if(!p.delayedPoison)this.markRelay(u,p);
   const old=this.active(u.poison)?u.poison:null;
-  u.poison={sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??(p.poisonAt??this.time)+2};}
+  if(!old&&!p.delayedPoison&&!p.copied&&this.relics.includes('spore')){amount+=3;this.triggerRelic('spore',3,'层');}
+  u.poison={skipNext:old?.skipNext||false,sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??(p.poisonAt??this.time)+2};}
 
  // Process both clocks chronologically; seed additions precede damage on equal timestamps.
  tickPoison(u){
@@ -492,7 +553,13 @@ class Game {
    const addAt=seed?.nextTick??Infinity,damageAt=this.active(u.poison)?u.poison.nextTick:Infinity;
    if(Math.min(addAt,damageAt)>this.time+1e-9)break;
    if(addAt<=damageAt){this.applyPoison(u,{...seed,delayedPoison:true,poisonAt:addAt});seed.nextTick+=2;seed.remaining--;}
-   else{const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0,feedbackType:'poison'});poison.stacks=Math.max(0,poison.stacks-1);if(!poison.stacks)u.poison=null;}
+   else{const poison=u.poison;poison.nextTick+=2;this.hit(u,poison.stacks*this.power,{x:u.x,y:u.y,side:0,feedbackType:'poison'});
+    const preserve=this.relics.includes('amber')&&poison.skipNext;
+    if(this.relics.includes('amber'))poison.skipNext=!poison.skipNext;
+    if(preserve)this.triggerRelic('amber',1,'层');
+    else poison.stacks=Math.max(0,poison.stacks-1);
+    if(!poison.stacks)u.poison=null;
+   }
   }
   if(u.poisonSeeds)u.poisonSeeds=u.hp>0?u.poisonSeeds.filter(s=>s.remaining>0):[];
  }
@@ -505,7 +572,9 @@ class Game {
    const setupExtra=setup?c.allySetupBonus*Math.min(setup.strength??1,p.potency)*this.power:0;
    const baseDamage=c.centerDamage&&p.primaryTargetId===u.id?c.centerDamage:c.damage;
    const relayExtra=relay?Math.max(16,baseDamage*.5)*Math.min(relay.strength,p.potency)*this.power:0;
-   const extra=Math.max(setupExtra,relayExtra),mark=relay||setup;
+   const arc=relay&&this.relics.includes('arc')?18*Math.min(relay.strength,p.potency)*this.power:0;
+   if(arc)this.triggerRelic('arc',arc,'伤');
+   const extra=Math.max(setupExtra,relayExtra)+arc,mark=relay||setup;
    if(relay)u.relay=null;
    this.stats.coopDamage+=Math.max(0,Math.min(u.hp,base+extra)-Math.min(u.hp,base));base+=extra;
    this.cooperate(setupExtra>=relayExtra?'异兽协攻':'同伴追击',u,[mark.sourceId,p.casterId],p.id+':setup:'+u.id);
@@ -593,7 +662,12 @@ class Game {
   if(this.phase!=='battle'||u.hp<=0)return;
   if(u.side&&n>0&&source?.side===0){
    const exposed=source.direct&&(u.exposedUntil||0)>this.time,counter=this.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>this.time&&(source.feedbackType==='skill'||source.kind==='firefield');
-   if(this.recoveringBoss(u)&&source.heavy)n*=1.5;
+   if(this.recoveringBoss(u)&&source.heavy){
+    n*=1.5;
+    if(!u.prismUsed&&this.relics.includes('prism')){
+     n+=30;u.prismUsed=true;this.triggerRelic('prism',30,'伤');
+    }
+   }
    else if(exposed||counter)n*=1.25;
   }
   if(u.side&&n>0){
@@ -609,18 +683,20 @@ class Game {
    }
    const guard=this.guardFor(u);if(guard){const blocked=Math.min(n,guard.guardBank);guard.guardBank-=blocked;n-=blocked;}
   }
+  let mirror=false;
   if(this.arena==='clearing'&&u.hero!==undefined&&source?.side===1&&n>0&&
      (source.direct||source.feedbackType==='enemy-skill')){
    const defended=this.isBraced(u);
    if(defended){
     const taken=this.bracedDamage(u,n);
     if(this.battleLedger)this.battleLedger.prevented=(this.battleLedger.prevented||0)+n-taken;
-    n=taken;u.braceUntil=0;
+    n=taken;u.braceUntil=0;mirror=this.relics.includes('mirror');
    }
    if(defended||source.feedbackType==='enemy-skill')this.easeFatigue(u);
   }
   const absorbed=Math.min(u.shield||0,n);if(u.ward)u.ward.amount=Math.max(0,u.ward.amount-absorbed);u.shield=Math.max(0,(u.shield||0)-absorbed);n-=absorbed;
   const done=Math.min(u.hp,n);u.hp=Math.max(0,u.hp-n);u.flash=.13;
+  if(mirror&&u.hp>0){this.grantShield(u,14,u.id);this.triggerRelic('mirror',14,'盾');}
   if(u.side===1&&source?.side===0){this.stats.damage+=done;if(this.battleLedger){const kind=['skill','poison'].includes(source.feedbackType)?source.feedbackType:source.hitToken?.startsWith('a')?'basic':'other';this.battleLedger.damage[kind]+=done;}}
   const row=!u.side&&u.hero!==undefined?this.battleLedger?.heroes.find(r=>r.hero===u.hero):null;
   if(row&&source?.side===1&&this.battleLedger?.enemy){const kind=source.feedbackType==='enemy-skill'?'special':source.direct&&source.hitToken?.startsWith('a')?'basic':null;if(kind){this.battleLedger.enemy[kind].hp+=done;this.battleLedger.enemy[kind].shield+=absorbed;}}
@@ -674,7 +750,7 @@ class Game {
    if(late)return lateText;
    const remaining=shields.map(h=>{
     const shield=h.shield*Math.pow(.9,Math.max(0,delay-h.shieldTime));
-    const gain=((c.allyShield||c.amount)+(c.doubleShield?shield:0))*(p.echo?.45:1);
+    const gain=((c.allyShield||c.amount)+(c.doubleShield?shield:0))*(p.echo?.45:1)+(p.casterId!==h.id&&this.relics.includes('anvil')?8:0);
     return Math.max(0,this.bracedDamage(h,intent.damage,intent.wait)-(shield+gain)*Math.pow(.9,Math.max(0,intent.wait-delay-4)));
    });
    const loss=Math.ceil(remaining.reduce((sum,n)=>sum+n,0));
@@ -744,7 +820,7 @@ class Game {
     const other=this.copyTarget(u);
     if(other){
      const missing=Math.floor(u.poison.stacks*s)-(this.active(other.poison)?other.poison.stacks:0);
-     this.applyPoison(other,p,missing);
+     this.applyPoison(other,{...p,copied:true},missing);
     }
    }
    if(c.poisonSeed&&u.hp>0)(u.poisonSeeds??=[]).push({id:p.id,card:p.card,casterId:p.casterId,potency:s,nextTick:this.time+2,remaining:c.poisonSeed});
@@ -897,7 +973,7 @@ class Game {
   if(kind==='charge')for(let i=0;i<=20;i++)if(!this.valid(u.x+(p.x-u.x)*i/20,u.y+(p.y-u.y)*i/20))return false;
   p.rage=u.rage||0;p.damage*=1+p.rage*.2;if(kind!=='chant'&&(u.empoweredUntil||0)>this.time){p.damage*=1.25;u.empoweredUntil=0;}
   if(this.defenseTrial&&u.kind==='boss')u.siegeNext=kind!=='siege';
-  u.recoveryExtended=false;u.special=p;u.lastSpecialAt=this.time;u.specialCooldown=spec.cooldown;this.nextThreatAt=this.time+spec.wind+ENEMY_CADENCE.tellGap;return true;
+  u.recoveryExtended=false;u.prismUsed=false;u.special=p;u.lastSpecialAt=this.time;u.specialCooldown=spec.cooldown;this.nextThreatAt=this.time+spec.wind+ENEMY_CADENCE.tellGap;return true;
  }
  specialContains(p,t){
   if(p.kind!=='charge')return distance(p,t)<=p.r;
@@ -908,7 +984,7 @@ class Game {
  specialDamage(p){return p.damage*(this.activeHeroes.length===2&&p.kind!=='siege'?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
-  if(u.stun>0){if(p.interruptBy)this.restCaster(p.interruptBy);u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
+  if(u.stun>0){if(p.interruptBy){this.restCaster(p.interruptBy);if(this.relics.includes('chime'))this.relicRefund('chime',1);}u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
   p.wait-=dt;
   // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
   if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
@@ -921,8 +997,12 @@ class Game {
    if(!this.specialContains(p,t)){
     // Settle once per completed warning. Re-entry and cancelled casts do not count.
     if(p.evadedBy?.[t.id]!=null){
-     t.fatigue=Math.min(2,(t.fatigue||0)+1);
-     t.restAt=p.evadedBy[t.id]+this.restInterval;
+     if(!t.featherUsed&&this.relics.includes('feather')){
+      t.featherUsed=true;this.triggerRelic('feather',1,'次');
+     }else{
+      t.fatigue=Math.min(2,(t.fatigue||0)+1);
+      t.restAt=p.evadedBy[t.id]+this.restInterval;
+     }
     }
     continue;
    }
@@ -933,7 +1013,7 @@ class Game {
    this.hit(t,this.specialDamage(p),{...u,moveName:p.name,feedbackType:'enemy-skill'});
   }
   const trialBoss=this.supportTrial&&u.kind==='boss'&&p.damage>0;if(trialBoss)blocked=hits>0&&allShielded;
-  if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
+  if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){this.relicRefund('counterflow',2);this.battleLedger.relicTriggers++;}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
   if(p.kind==='charge'||p.kind==='ambush'){u.x=p.x;u.y=p.y;u.lane=u.y<250?0:1;}
   u.recovery=blocked?4:2;if(trialBoss&&(hits===0||allShielded))this.openCounterWindow(u);u.attack=u.kind==='boss'?ENEMY_CADENCE.bossBasic:ENEMY_CADENCE.basic;
@@ -1062,6 +1142,7 @@ class Game {
   if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
   this.phase=success?(this.wave===this.missionCount-1?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
+  if(this.phase==='reward'&&this.arena==='clearing')this.relicOffers=draftRelics(this);
  }
  campPreview(i){
   const max=HEROES[i].hp+(this.relics.includes('vital')?35:0);
@@ -1075,15 +1156,16 @@ class Game {
   this.wounds[i]=false;this.damageCarry[i]=max-after;this.campHealUsed=true;return this.leaveCamp();
  }
  choose(id){
-  if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!RELICS.some(r=>r.id===id))return false;
+  if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!this.rewardRelics.some(r=>r.id===id))return false;
   // Vitality expands capacity. Carry existing wounds through the new maximum.
   const before=id==='vital'&&this.arena==='clearing'?HEROES.map((_,i)=>this.journeyHP(i)):null;
   this.relics.push(id);
   if(before)before.forEach((hp,i)=>{this.damageCarry[i]=Math.max(0,this.journeyMax(i)-hp-10);});
-  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
+  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.arena!=='clearing'&&this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
  }
  leaveCamp(){
   if(this.phase!=='reward'||this.wave>=this.missionCount-1)return false;
+  this.previousOffers=this.relicOffers;this.relicOffers=[];this.lastRelic=null;
   this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
   this.hand=[];this.refilling=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
   this.message='下一关 · '+this.mission.goal+'。损血保留，可调整阵型与配招。';return true;
@@ -1260,6 +1342,6 @@ class Game {
   else if(this.wave===0&&!this.schedule.length&&!this.units.some(u=>u.side))this.finish(true,'溪口守住了。');
  }
 }
-const api={PLAYER_BASIC_INTERVAL,enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,MISSIONS,LANES,distance};
+const api={PLAYER_BASIC_INTERVAL,enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,RELIC_BY_ID,fitsRelic,MISSIONS,LANES,distance};
 if(typeof module!=='undefined')module.exports=api;else window.DeployGame=api;
 })();

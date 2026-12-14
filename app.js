@@ -1,6 +1,6 @@
 function bootBattleApp(){
 'use strict';
-const {Game,MECHANICS,CARDS,HEROES,TACTICS,RELICS,distance,validBuild}=window.DeployGame;
+const {Game,MECHANICS,CARDS,HEROES,TACTICS,RELICS,RELIC_BY_ID,MISSIONS,fitsRelic,distance,validBuild}=window.DeployGame;
 const $=id=>document.getElementById(id),canvas=$('board');
 let game=new Game(),selected=-1,aim={x:370,y:155},hover=false,mode='card',preview=null;
 game.setTactic('tactical');
@@ -94,12 +94,71 @@ function coopDescription(c){
 }
 function mechanismPanel(ids){const keys=[...new Set(ids.flatMap(id=>CARDS[id].mechanisms||[]))];return '<details class="mechanism-panel"><summary>状态机制说明 · 层数 / 持续 / 触发与消耗</summary><p>以下为基础数值；遗物与残响可改变伤害、效力和部分时长。元素属性不自动附加状态，以技能明示效果为准。</p>'+keys.map(k=>'<article><b>'+MECHANICS[k].name+'</b><p>'+MECHANICS[k].text+'</p></article>').join('')+'</details>';}
 
+// One silhouette per relic. Use the same symbol in camp, inventory and the short proc cue.
+const relicArt={
+ power:['#ffc188','M23 4 9 23 18 23 14 36 31 16 22 16Z'],
+ flow:['#86e8ee','M20 4C16 11 8 17 8 23a12 12 0 0 0 24 0C32 17 24 11 20 4ZM14 23q0 6 6 6'],
+ vital:['#abe995','M20 36V18M20 23Q2 23 5 8Q20 8 20 23ZM20 18Q20 4 35 5Q35 20 20 18ZM12 36h16'],
+ counterflow:['#89d6fd','M20 4 33 9V19Q32 29 20 36Q8 29 7 19V9ZM23 12 15 21H22L18 28'],
+ dew:['#9be6e6','M14 5H26V10H24V15Q39 28 27 35H13Q1 28 16 15V10H14ZM16 10H24M10 24Q16 21 20 24T30 24M16 30H21'],
+ feather:['#b9f8d5','M5 35 26 14M11 29Q6 9 34 5L31 17 23 20 28 22Q21 32 11 29ZM17 22 17 15'],
+ mirror:['#98d7ff','M15 25 6 34 9 37 18 28M10 17a12 12 0 1 0 24 0 12 12 0 1 0-24 0M16 17 22 11M18 22 27 13'],
+ twin:['#ffd287','M14 7Q19 7 19 13L21 22H5L8 13Q8 7 14 7ZM11 26H15M25 13Q31 11 32 19L35 28H20L22 23M25 32H29M13 7V4M27 13V9'],
+ amber:['#e5b5fa','M20 3 32 12 29 30 20 37 8 27 9 12ZM9 12 23 14 32 12M23 14 20 37M9 12 17 29 29 30M20 3 23 14'],
+ spore:['#d6a6ff','M5 22Q6 7 20 7Q34 7 35 22Q21 26 5 22ZM16 24 14 34H26L24 24M12 17 15 14M24 13 27 16M6 30 7 31M32 31 33 30'],
+ anvil:['#9be0fa','M6 18 17 7 24 14 13 25ZM17 26 28 15 35 22 24 33ZM15 25 26 14M7 6 10 9M31 31 34 34'],
+ arc:['#ffe492','M4 20 13 9 21 20 13 31ZM19 20 27 9 36 20 27 31ZM20 3V8M20 32V37'],
+ prism:['#ffc08a','M4 15 12 6H28L36 15 20 35ZM4 15H36M12 6 20 35 28 6M20 2V10M3 32 8 27M32 27 37 32'],
+ chime:['#f2d591','M17 8Q17 2 20 2Q23 2 23 8M7 28Q11 25 11 16Q11 8 20 8Q29 8 29 16Q29 25 33 28H7ZM16 33Q20 38 24 33M5 10 3 16M35 10 37 16']
+};
+function relicIcon(id){
+ const [color,path]=relicArt[id];
+ return '<span class="relic-icon" style="--gem:'+color+'"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="'+path+'" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>';
+}
+function relicValue(value,unit){return Number(value.toFixed(1))+' '+unit;}
+function relicShelf(recap=false){
+ if(!game.relics.length||game.arena!=='clearing')return '';
+ const totals=recap||game.phase==='battle'?game.battleLedger?.relicLog:null;
+ const items=game.relics.map(id=>{
+  const r=RELIC_BY_ID[id],log=totals?.[id];
+  const note=log?'本场 '+log.count+' 次 · '+relicValue(log.total,log.unit):
+   !fitsRelic(r,game.partyCards)?'当前配招未匹配':totals&& !['vital','flow','power'].includes(id)?'本场未触发':'';
+  return '<div class="relic-row">'+relicIcon(id)+'<span><b>'+r.name+'</b> <em>'+note+'</em><small>'+r.desc+'</small></span></div>';
+ }).join('');
+ return '<details class="relic-shelf" '+(game.phase==='battle'?'open':'')+'><summary>携带遗物 · '+game.relics.map(id=>RELIC_BY_ID[id].name).join(' / ')+'</summary>'+items+'</details>';
+}
+function relicGuide(){
+ if(game.arena!=='clearing')return '';
+ return '<details class="relic-shelf relic-guide"><summary>遗物图鉴 · '+RELICS.length+' 件</summary>'+
+  '<p>每次过关随机展示三件，选择一件或治疗。已获得的遗物留到本次旅程结束。</p>'+
+  RELICS.map(r=>{
+   const tag=game.relics.includes(r.id)?'已携带':!fitsRelic(r,game.partyCards)?'当前配招不出':r.tag;
+   return '<div class="relic-row">'+relicIcon(r.id)+'<span><b>'+r.name+'</b> <em>'+tag+'</em><small>'+r.desc+'</small></span></div>';
+  }).join('')+'</details>';
+}
+function relicCamp(healButtons){
+ const choices=game.rewardRelics.map(r=>'<button type="button" data-relic="'+r.id+'" class="relic-choice" style="--gem:'+relicArt[r.id][0]+'">'+
+  '<span class="relic-tag">'+r.tag+'</span>'+relicIcon(r.id)+'<b>'+r.name+'</b><small>'+r.desc+'</small></button>').join('');
+ return '<div class="camp-title"><div><span>营地 · '+(game.wave+1)+' / '+(game.missionCount-1)+'</span><h2>选择一件遗物</h2></div><small>本次旅程生效<br>下一关 · '+MISSIONS[game.wave+1].name+'</small></div>'+
+  '<div class="relic-draft">'+choices+'</div>'+
+  (healButtons?'<div class="camp-heal"><span>或放弃遗物<br>治疗一只 · 25%</span>'+healButtons+'</div>':'')+relicShelf(true);
+}
+function relicFeedback(show){
+ const el=$('relic-feedback');if(!el)return;
+ const proc=game.lastRelic;
+ el.hidden=!show||!proc||game.time-proc.at>1.55;
+ if(el.hidden)return;
+ if(el._proc!==proc){
+  el._proc=proc;
+  el.innerHTML=relicIcon(proc.id)+'<b>'+RELIC_BY_ID[proc.id].name+'</b><span>+'+relicValue(proc.value,proc.unit)+'</span>';
+ }
+}
 function battleRecap(){
  const l=game.battleLedger;if(!l)return '';const n=x=>Math.round(x),last=l.deaths.at(-1)||[...l.hits].sort((a,b)=>b.damage-a.damage)[0],d=l.damage,s=l.spent;
  const braceSummary=l.braces?'<p>主动防御 '+l.braces+' 次　减免 '+n(l.prevented||0)+' 点伤害</p>':'';
  const defense=game.defenseTrial?'<p>灵核剩余 '+Math.ceil(game.core.hp)+' / '+game.core.max+'　守核破招 '+(l.breaks||0)+' 次，其中双兽接力 '+(l.links||0)+' 次</p>':'';
  const enemy=l.enemy,amount=x=>x>0&&x<.1?'&lt;0.1':Number((x||0).toFixed(1)),enemyRecap=enemy?'<p class="recap-enemy">本场敌方出手：普攻 '+enemy.basic.count+' 次（主力扣血 '+amount(enemy.basic.hp)+' / 吸盾 '+amount(enemy.basic.shield)+'）；已完成伤害大招 '+enemy.special.count+' 次（主力扣血 '+amount(enemy.special.hp)+' / 吸盾 '+amount(enemy.special.shield)+'）。</p><small>次数含对其他目标的出手，大招落空也计；不计吟唱、打断及死亡前未完成的蓄力。扣血/吸盾仅统计我方主力，不含灵核、诱饵或召唤物；每场重新计数。</small>':'';
- return '<details class="battle-recap" open><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+braceSummary+defense+enemyRecap+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
+ return '<details class="battle-recap" '+(game.phase==='reward'&&game.arena==='clearing'?'':'open')+'><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.arena!=='clearing'&&game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+braceSummary+defense+enemyRecap+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
 }
 function reset(wave=0){firstTap=null;dodgeDrag=null;dodgePreview=null;
  lockedCaster=null;cardDrag=null;replaceSkill=null;hidePicker();
@@ -267,7 +326,7 @@ function ui(){
  $('intel').hidden=!setup;$('quick').hidden=!setup;$('loadout').hidden=false;$('mission-picker').hidden=!setup;
  $('tactics').hidden=!setup;$('party-picker').hidden=!setup;$('party-mode').value=String(game.activeHeroes.length);for(let j=0;j<3;j++){const el=$('roster-'+j);el.parentElement.hidden=j>=game.activeHeroes.length;el.value=String(game.activeHeroes[j]??0);for(const option of el.options)option.disabled=game.activeHeroes.includes(+option.value)&&+option.value!==game.activeHeroes[j];}
  document.querySelectorAll('[data-tactic]').forEach(b=>{const on=b.dataset.tactic===game.tactic;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
- const title=game.arena==='clearing'&&battle?'牌组':'配招面板';if($('loadout').textContent!==title)$('loadout').textContent=title;
+ const title=game.arena==='clearing'&&game.relics.length?(battle?'牌组':'配招')+' · 遗物 '+game.relics.length:game.arena==='clearing'&&battle?'牌组':'配招面板';if($('loadout').textContent!==title)$('loadout').textContent=title;
  if(setup)$('mission-select').value=String(game.wave);
  $('begin').hidden=!(setup||opening);$('begin').disabled=setup&&(canvas.dataset.ready!=='true'||game.activeHeroes.some(i=>!game.placed[i]));
  $('begin').textContent=opening?(replacements.size?'换 '+replacements.size+' 张并开战 →':'保留起手并开战 →'):'查看起手 →';
@@ -277,6 +336,7 @@ function ui(){
  $('confirm-target').textContent=!touchTargeted?'先点战场选择目标':game.paused?'继续战斗后确认':mode==='capture'?'确认捕获 · 3 灵能':'确认施放 · '+(CARDS[game.hand[selected]]?.cost||0)+' 灵能';
  $('toast').textContent=performance.now()<toastUntil&&(!toastOrder||game.orders.includes(toastOrder))?toastText:'';
  if(opening)$('toast').textContent='';
+ relicFeedback(battle&&!lockedHit&&!game.paused&&!cardDrag&&!dodgeDrag);
  if(game.arena==='clearing'&&battle&&(/已选 |施放 ·|闪避 · 消耗/.test(toastText)||intents.some(i=>i.locked)))$('toast').textContent='';
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
@@ -370,9 +430,10 @@ function ui(){
     const {before,after,max}=game.campPreview(i);
     return '<button data-heal="'+i+'"><b>治疗 '+h.name+'</b><small>生命 '+Math.ceil(before)+' → '+Math.ceil(after)+' / '+max+(game.wounds[i]?' · 清除伤势':'')+'</small></button>';
    }).join('');
-   $('sheet').innerHTML='<span class="eyebrow">CAMP / '+(game.wave+1)+'</span><h2>'+game.mission.name+' · 完成</h2><p>损血带入下一关。<strong>治疗一只（恢复 '+(game.arena==='clearing'?25:40)+'% 最大生命）或选一件遗物。</strong></p><div class="choices">'+healButtons+RELICS.filter(r=>!game.relics.includes(r.id)).map(r=>'<button data-relic="'+r.id+'"><b>'+r.name+'</b><small>'+(r.id==='vital'&&game.arena==='clearing'?'生命上限 +35，每只恢复 10 生命，保留伤势':r.desc)+'</small></button>').join('')+'</div>'+stats+captures;
+   if(game.arena==='clearing')$('sheet').innerHTML=relicCamp(healButtons)+stats+captures;
+   else $('sheet').innerHTML='<span class="eyebrow">CAMP / '+(game.wave+1)+'</span><h2>'+game.mission.name+' · 完成</h2><p>损血带入下一关。<strong>治疗一只（恢复 '+(game.arena==='clearing'?25:40)+'% 最大生命）或选一件遗物。</strong></p><div class="choices">'+healButtons+game.rewardRelics.map(r=>'<button data-relic="'+r.id+'"><b>'+r.name+'</b><small>'+r.desc+'</small></button>').join('')+'</div>'+stats+captures;
 
-  }else $('sheet').innerHTML='<span class="eyebrow">'+(game.phase==='victory'?'JOURNEY COMPLETE':'TRY ANOTHER HAND')+'</span><h2>'+(game.phase==='victory'?(game.finale?'决战告捷，旅程完成':'裂隙已封，旅程完成'):'这次没能守住')+'</h2><p>'+game.message+'</p>'+stats+captures+'<button data-retry="true" class="primary">再试一局 →</button>';
+  }else $('sheet').innerHTML='<span class="eyebrow">'+(game.phase==='victory'?'JOURNEY COMPLETE':'TRY ANOTHER HAND')+'</span><h2>'+(game.phase==='victory'?(game.finale?'决战告捷，旅程完成':'裂隙已封，旅程完成'):'这次没能守住')+'</h2><p>'+game.message+'</p>'+relicShelf(true)+stats+captures+'<button data-retry="true" class="primary">再试一局 →</button>';
  $('overlay').scrollTop=0;
  }
 }
@@ -397,12 +458,12 @@ function drawInspect(){
  const config=$('inspect').dataset.kind==='loadout'&&game.phase==='setup';
  $('inspect-title').textContent=config?'战前配招 · 每只携带 4 招':'共享牌库 · '+game.partyCards.length+' 张（含同名副本）';
 
- if(!config){$('inspect-body').innerHTML='<p>共享牌库：元素、身体特征或专属条件决定可学技能，装备后才能正常施放。同名牌可选任一存活装备者。</p><div class="skill-list">'+game.partyCards.map(id=>{const c=CARDS[id];return '<div class="deck-entry">'+skillArt(id)+'<small>'+game.activeHeroes.filter(i=>game.loadouts[i].includes(id)).map(i=>HEROES[i].name).join(' / ')+'</small><b>'+c.name+' · '+c.cost+' 灵能</b><small>'+cardDescription(c)+' · 前摇 '+c.wind+'秒 · 射程 '+c.range+'</small><small>机制：'+coopDescription(c)+'</small></div>';}).join('')+'</div>'+mechanismPanel(game.partyCards);return;}
+ if(!config){$('inspect-body').innerHTML=relicShelf()+'<p>共享牌库：元素、身体特征或专属条件决定可学技能，装备后才能正常施放。同名牌可选任一存活装备者。</p><div class="skill-list">'+game.partyCards.map(id=>{const c=CARDS[id];return '<div class="deck-entry">'+skillArt(id)+'<small>'+game.activeHeroes.filter(i=>game.loadouts[i].includes(id)).map(i=>HEROES[i].name).join(' / ')+'</small><b>'+c.name+' · '+c.cost+' 灵能</b><small>'+cardDescription(c)+' · 前摇 '+c.wind+'秒 · 射程 '+c.range+'</small><small>机制：'+coopDescription(c)+'</small></div>';}).join('')+'</div>'+mechanismPanel(game.partyCards);return;}
  if(!HEROES[loadoutHero])loadoutHero=game.activeHeroes[0];
  const h=HEROES[loadoutHero],slots=game.loadouts[loadoutHero],choice=replaceSkill?.owner===loadoutHero?replaceSkill.id:null;
  const tile=(id,equipped)=>{const c=CARDS[id];return '<button class="loadout-tile '+(choice===id?'chosen':'')+'" data-skill="'+id+'" data-skill-owner="'+loadoutHero+'" aria-pressed="'+(choice===id)+'" title="'+c.desc+'">'+skillArt(id)+'<b>'+c.name+'</b><span class="loadout-cost">'+c.cost+'</span><small>'+skillSummary(c)+'</small></button>';};
  const tab=i=>'<button data-loadout-hero="'+i+'" aria-pressed="'+(i===loadoutHero)+'" class="'+(i===loadoutHero?'selected':'')+'">'+portrait(i)+HEROES[i].name+'</button>';
- $('inspect-body').innerHTML='<div class="loadout-tabs">'+game.activeHeroes.map(tab).join('')+'<details class="reserve-roster" '+(!game.activeHeroes.includes(loadoutHero)?'open':'')+'><summary>候补宝可梦</summary><div>'+HEROES.map((_,i)=>i).filter(i=>!game.activeHeroes.includes(i)).map(tab).join('')+'</div></details></div><h3>'+h.name+' · 携带 4 招 · 共享池 '+game.partyCards.length+' 张</h3>'+feeCurve()+'<div class="loadout-slots">'+slots.map(id=>tile(id,true)).join('')+'</div><p class="loadout-note">'+(choice?'将替换「'+CARDS[choice].name+'」：选择下方新招':'点一个携带槽，再从下方选新招。闪避和防御不占槽。')+'</p>'+(choice?'<div class="selected-skill-rules"><b>'+CARDS[choice].name+'</b><p>'+cardDescription(CARDS[choice])+'</p><small>射程 '+CARDS[choice].range+' · 前摇 '+CARDS[choice].wind+'秒</small><p>'+coopDescription(CARDS[choice])+'</p></div>':'')+'<div class="loadout-options">'+h.skills.filter(id=>!slots.includes(id)).map(id=>tile(id,false)).join('')+'</div>'+mechanismPanel(h.skills)+buildPanel();
+ $('inspect-body').innerHTML='<div class="loadout-tabs">'+game.activeHeroes.map(tab).join('')+'<details class="reserve-roster" '+(!game.activeHeroes.includes(loadoutHero)?'open':'')+'><summary>候补宝可梦</summary><div>'+HEROES.map((_,i)=>i).filter(i=>!game.activeHeroes.includes(i)).map(tab).join('')+'</div></details></div><h3>'+h.name+' · 携带 4 招 · 共享池 '+game.partyCards.length+' 张</h3>'+feeCurve()+relicShelf()+'<div class="loadout-slots">'+slots.map(id=>tile(id,true)).join('')+'</div><p class="loadout-note">'+(choice?'将替换「'+CARDS[choice].name+'」：选择下方新招':'点一个携带槽，再从下方选新招。闪避和防御不占槽。')+'</p>'+(choice?'<div class="selected-skill-rules"><b>'+CARDS[choice].name+'</b><p>'+cardDescription(CARDS[choice])+'</p><small>射程 '+CARDS[choice].range+' · 前摇 '+CARDS[choice].wind+'秒</small><p>'+coopDescription(CARDS[choice])+'</p></div>':'')+'<div class="loadout-options">'+h.skills.filter(id=>!slots.includes(id)).map(id=>tile(id,false)).join('')+'</div>'+mechanismPanel(h.skills)+relicGuide()+buildPanel();
 
 }
 function point(e,ground=!!dodgeDrag||!!CARDS[game.hand[selected]]?.quickDodge){if(window.battleView)return window.battleView.point(e.clientX,e.clientY,!ground);const r=canvas.getBoundingClientRect(),s=Math.min(r.width/1000,r.height/500);return {x:(e.clientX-r.left-(r.width-1000*s)/2)/s,y:(e.clientY-r.top-(r.height-500*s)/2)/s};}
