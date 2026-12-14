@@ -6,7 +6,7 @@ function forecast(game,slot,x,y,casterId){
  if(!['blast','heal','shield','cycle'].includes(card.type))return {valid:true,deferred:true,targets:[],message:'持续／移动效果 · 命中后结算'};
  const copy=Object.assign(Object.create(Object.getPrototypeOf(game)),structuredClone(game));
  // A heavy projectile must actually arrive before recovery ends.
- if(game.arena==='clearing'&&card.cost>=3&&card.damage){
+ if(game.arena==='clearing'&&card.cost>=3&&(card.damage||card.poisonBurst)){
   const boss=copy.supportBoss();
   if(boss?.recovery>0){
    const delay=game.impactDelay(card,p)+1/60;

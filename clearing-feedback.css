@@ -411,6 +411,17 @@ body[data-arena=clearing] #hand .card[data-response=first]{box-shadow:0 0 0 1.5p
 body[data-arena=clearing] #hand .card[data-response=break] .effect-cue{background:#ffe6a4;color:#5c3209}
 body[data-arena=clearing] #hand .card[data-response=first] .effect-cue{background:#c5f4e0;color:#104d3a}
 body[data-arena=clearing] #hand .card[data-response=late] .effect-cue{color:#9d3829}
+body[data-arena=clearing] #hand .card.refilling{
+ display:grid;place-items:center;cursor:default;opacity:1;pointer-events:none;
+ border:1px solid #a5cdbe55;box-shadow:inset 0 0 0 3px #0c22288c;
+ background:radial-gradient(ellipse at center,#224542,#0c2328d9);
+}
+body[data-arena=clearing] #hand .card.refilling::before{display:none}
+body[data-arena=clearing] #hand .refill-clock{
+ display:grid;place-items:center;font:700 12px/1 system-ui;font-variant-numeric:tabular-nums;
+ width:36px;height:36px;border-radius:50%;color:#d4efe5;
+ background:radial-gradient(closest-side,#163433 85%,transparent 89%),conic-gradient(#94ddc4 var(--progress,0deg),#93b8ac38 0);
+}
 @media(max-width:740px){
  body[data-arena=clearing][data-phase=battle] main .field #field-note.locked-hit{font-size:11px!important;padding-inline:6px!important}
 }
