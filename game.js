@@ -218,11 +218,14 @@ class Game {
   return this.units.find(v=>v.id===u.linkOwner&&v.hp>0&&distance(v,u)<=420)||null;
  }
  get supportTrial(){return this.arena==='clearing'&&this.wave===1;}
+ get defenseTrial(){return this.arena==='clearing'&&this.wave===0;}
+ get coreActive(){return this.arena!=='clearing'||this.wave===0;}
+ get siegeBoss(){return this.defenseTrial?this.units.find(u=>u.hp>0&&u.side&&u.special?.kind==='siege'):null;}
  supportBoss(){return this.units.find(u=>u.side&&u.kind==='boss'&&u.hp>0)||null;}
  supportChantTarget(){const boss=this.supportBoss();return boss&&(boss.empoweredUntil||0)<=this.time?boss:null;}
  openCounterWindow(u){u.recovery=4;u.counterUntil=this.time+4;this.nextThreatAt=Math.max(this.nextThreatAt||0,u.counterUntil);}
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
- get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['远程焰弹','守点重锤 / 远程焰弹','远程烈焰'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
+ get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['焰弹和轰击灵核交替。守核时两只各命中或授盾一次，或用 3 费以上重招直接破招','守点重锤 / 远程焰弹','远程烈焰'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
  applyBuild(b){if(this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
  get partyCards(){return this.activeHeroes.flatMap(i=>this.loadouts[i]);}
@@ -365,7 +368,9 @@ class Game {
   const {echo,units:available}=this.casters(id),range=c.range*(echo?.7:1);
   const eligible=available.filter(u=>!u.busy&&u.stun<=0&&distance(u,point)<=range);
   const stable=eligible.find(u=>u.id===preferredId);
-  const caster=preferredId?available.find(u=>u.id===preferredId):eligible.sort((a,b)=>distance(a,point)-distance(b,point))[0]||available[0];
+  const first=this.siegeBoss?.special.firstCaster;
+  const relay=first&&eligible.find(u=>u.id!==first&&this.siegeResponse(c,point,u.id)==='break');
+  const caster=preferredId?available.find(u=>u.id===preferredId):relay||eligible.sort((a,b)=>distance(a,point)-distance(b,point))[0]||available[0];
   let reason='';
   if(this.phase!=='battle')reason='战斗开始后可施放。';
   else if(this.orderForSlot(slot))reason='该手牌已预留，点击取消移动施法。';
@@ -477,7 +482,7 @@ class Game {
    this.cooperate('接力追击',u,[mark.helperId,mark.sourceId,p.casterId],mark.token+':follow:'+u.id);
    base+=extra;
   }
-  this.hit(u,base,{...source,attackerId:p.casterId,direct:true,feedbackType:'skill',hitToken:p.id});
+  this.hit(u,base,{...source,attackerId:p.casterId,direct:true,feedbackType:'skill',hitToken:p.id,heavy:c?.cost>=3});
  }
  coopPreview(c,caster,point,potency){
   const targets=this.skillTargets(c,point),links=[];
@@ -538,7 +543,11 @@ class Game {
  }
  hit(u,n,source){
   if(this.phase!=='battle'||u.hp<=0)return;
-  if(u.side&&n>0&&source?.side===0){const exposed=source.direct&&(u.exposedUntil||0)>this.time,counter=this.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>this.time&&(source.feedbackType==='skill'||source.kind==='firefield');if(exposed||counter)n*=1.25;}
+  if(u.side&&n>0&&source?.side===0){
+   const exposed=source.direct&&(u.exposedUntil||0)>this.time,counter=this.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>this.time&&(source.feedbackType==='skill'||source.kind==='firefield');
+   if(this.arena==='clearing'&&u.kind==='boss'&&u.recovery>0&&source.heavy)n*=1.5;
+   else if(exposed||counter)n*=1.25;
+  }
   if(u.side&&n>0){
    if(this.arena==='clearing'&&u.kind==='boss'&&source?.side===0){
     if(source.feedbackType==='skill'||source.feedbackType==='poison'||source.kind==='firefield'||source.feedbackType==='burn')u.openUntil=this.time+4;
@@ -568,7 +577,7 @@ class Game {
   if(done>=1||absorbed>=1)this.effects.push({kind:'damage',targetId:u.id,x:u.x,y:u.y,hpDamage:done,shieldDamage:absorbed,feedbackType:source?.feedbackType||'basic',side:u.side,life:.9,max:.9});
   if(n>=1)this.effects.push({kind:'text',x:u.x,y:u.y,text:'−'+Math.ceil(n),life:.6,max:.6});
   if(source)this.effects.push({kind:'line',x:source.x,y:source.y,tx:u.x,ty:u.y,side:source.side,life:.16,max:.16});
-  if(this.core.hp<=0)this.finish(false,'灵核被摧毁。');
+  if(this.coreActive&&this.core.hp<=0)this.finish(false,'灵核被摧毁。');
   else if(this.mains.length>0&&this.mains.every(h=>h.hp<=0))this.finish(false,'上场主力全部倒下。');
   else if(this.seal&&this.seal.hp<=0)this.finish(true,'裂隙封印已被摧毁。');
  }
@@ -583,8 +592,67 @@ class Game {
  push(u,source,amount){
   const point=this.shiftPoint(u,source,amount);u.x=point.x;u.y=point.y;u.lane=u.y<250?0:1;
  }
+ impactDelay(c,p){
+  const d=distance(p.caster,p);
+  const walk=p.approach?Math.max(0,d-p.range+2)/(p.caster.speed*(this.active(p.caster.controlTag)?.65:1)):0;
+  return walk+c.wind+(c.type==='dash'?0:Math.max(.12,Math.min(d,p.range)/700));
+ }
+ // Estimate from current positions and active shields. Orders, other casts and movement can change it.
+ responsePreview(p,intent){
+  if(!p?.valid||!p.caster||!intent?.locked||!intent.damage)return '';
+  const c=CARDS[p.card],delay=this.impactDelay(c,p);
+  const late=delay+1/60>=intent.wait;
+  const lateText='来不及 · 约慢 '+Math.max(.1,delay-intent.wait).toFixed(1)+'s';
+  if(intent.kind==='siege'){
+   const response=this.siegeResponse(c,p,p.casterId);
+   if(!response)return c.type==='shield'||c.allyShield?'瞄准主力加盾':'瞄准首领';
+   if(response==='repeat')return '换同伴接力';
+   return late?lateText:response==='break'?'可破招':'第 1 击 · 同伴接力';
+  }
+  if(c.type==='shield'||c.allyShield){
+   const shields=this.mains.filter(h=>h.hp>0&&this.incoming(h)&&distance(h,p)<=c.r);
+   if(!shields.length)return '';
+   if(late)return lateText;
+   const remaining=shields.map(h=>{
+    const shield=h.shield*Math.pow(.9,Math.max(0,delay-h.shieldTime));
+    const gain=((c.allyShield||c.amount)+(c.doubleShield?shield:0))*(p.echo?.45:1);
+    return Math.max(0,intent.damage-(shield+gain)*Math.pow(.9,Math.max(0,intent.wait-delay-4)));
+   });
+   const loss=Math.ceil(remaining.reduce((sum,n)=>sum+n,0));
+   return loss?'受盾者仍损 '+loss:'受盾者可全挡';
+  }
+  if(c.stun&&this.skillTargets(c,p).includes(intent.actor))return late?lateText:'可打断';
+  return '';
+ }
+ // Only the initial impact qualifies. Ticks, basic attacks and empty ground never count.
+ siegeResponse(c,point,casterId){
+  const boss=this.siegeBoss;
+  if(!boss||!this.mains.some(h=>h.id===casterId&&h.hp>0))return null;
+  const hit=c.type==='blast'?this.skillTargets(c,point).includes(boss)&&
+    (!(c.poisonGrow||c.poisonBurst)||this.active(boss.poison)&&boss.poison.stacks>=1):
+    (c.type==='dash'&&c.damage||c.type==='firefield')&&distance(boss,point)<=c.r;
+  const guard=(c.type==='shield'||c.allyShield)&&this.mains.some(h=>h.hp>0&&distance(h,point)<=c.r);
+  if(!hit&&!guard)return null;
+  const first=boss.special.firstCaster;
+  return c.cost>=3||c.stun||first&&first!==casterId?'break':first?'repeat':'first';
+ }
+ registerResponse(boss,p,answer){
+  if(!answer||boss!==this.siegeBoss||answer==='repeat')return;
+  const cast=boss.special;
+  if(answer==='first'){cast.firstCaster=p.casterId;return;}
+  const linked=cast.firstCaster&&cast.firstCaster!==p.casterId&&CARDS[p.card].cost<3&&!CARDS[p.card].stun;
+  if(linked){
+   this.cooperate('双兽破招',boss,[cast.firstCaster,p.casterId],cast.id);
+   this.battleLedger.links=(this.battleLedger.links||0)+1;
+  }
+  boss.special=null;this.openCounterWindow(boss);
+  this.stats.interrupts=(this.stats.interrupts||0)+1;
+  this.battleLedger.breaks=(this.battleLedger.breaks||0)+1;
+  if(!linked)this.effects.push({kind:'text',text:'破招 · 硬直4秒',x:boss.x,y:boss.y,life:1.3,max:1.3});
+ }
  resolve(p){
   const c=CARDS[p.card],s=p.potency,source={...p.from,side:0};
+  const siege=this.siegeBoss,answer=siege&&this.siegeResponse(c,p,p.casterId);
   let allies=this.units.filter(u=>u.hp>0&&!u.side&&distance(u,p)<=c.r);if(c.singleAlly)allies=allies.sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,1);
   const burning=[],center=c.centerRadius?this.meteorTarget(c,p):null;
   if(c.type==='blast')for(const u of this.skillTargets(c,p)){
@@ -642,12 +710,14 @@ class Game {
     }
    }
   }
+  if(answer)this.registerResponse(siege,p,answer);
   this.effects.push({kind:p.card,x:p.x,y:p.y,r:c.r,life:.45,max:.45});
  }
  enemySpec(u){
   // A real, stationary ground target. Only the support encounter keeps a point-blank slam.
   if(this.arena==='clearing'){
    if(u.kind==='boss'){
+    if(this.defenseTrial&&u.siegeNext)return {kind:'siege',name:'轰击灵核',wind:4.8,range:1200,r:57,damage:135,cooldown:9};
     const t=this.target(u,false);
     if(this.supportTrial&&t&&!t.objective&&distance(t,this.mission)<=165)
      return {kind:'slam',name:'重锤砸地',wind:2.7,range:75,r:78,damage:48,cooldown:9};
@@ -659,12 +729,12 @@ class Game {
   if(this.supportTrial&&u.trait==='priest')return {kind:'chant',name:'共鸣吟唱',wind:3,range:420,r:180,damage:0,cooldown:14};if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.4,range:260,r:48,damage:32,cooldown:10};const kind=u.trait==='priest'?'chant':u.trait==='ambush'?'ambush':u.kind==='brute'?'charge':u.kind==='boss'?'slam':u.kind==='archer'?'bomb':u.kind==='raider'?'strike':null;return kind?{...{strike:{name:'蓄力扑击',wind:2,range:95,r:42,damage:18,cooldown:9},chant:{name:'共鸣吟唱',wind:2.5,range:250,r:180,damage:0,cooldown:12},ambush:{name:'后排伏击',wind:2.2,range:260,r:48,damage:34,cooldown:10},charge:{name:'蓄力冲撞',wind:2,range:190,r:28,damage:38,cooldown:9},slam:{name:'重锤砸地',wind:2.5,range:65,r:65,damage:48,cooldown:9},bomb:{name:'延迟轰炸',wind:2.3,range:240,r:58,damage:36,cooldown:10}}[kind],kind}:null;}
  enemyIntent(u){
   if(!u?.side||u.hp<=0)return null;const spec=this.enemySpec(u);if(!spec)return null;
-  if(u.special)return {...u.special,actor:u,targetName:u.special.targetName||'范围目标',readyIn:0,locked:true,inRange:true,damage:u.special.damage*(this.activeHeroes.length===2?.85:1)};
-  let target=this.supportTrial&&u.trait==='priest'?this.supportChantTarget():this.target(u,false);
+  if(u.special)return {...u.special,actor:u,targetName:u.special.targetName||'范围目标',readyIn:0,locked:true,inRange:true,damage:this.specialDamage(u.special)};
+  let target=spec.kind==='siege'?this.core:this.supportTrial&&u.trait==='priest'?this.supportChantTarget():this.target(u,false);
   if(u.trait==='ambush'&&target?.kind!=='lure')target=this.mains.filter(t=>t.hp>0&&distance(u,t)<=260).sort((a,b)=>b.range-a.range)[0]||target;
   if(!target)return {...spec,actor:u,targetName:this.supportTrial&&u.trait==='priest'&&this.supportBoss()?'等待强化消耗':'寻找目标',readyIn:Math.max(0,u.specialCooldown??2),inRange:false,damage:0};
   const busy=this.units.find(e=>e.hp>0&&e.special),readyIn=Math.max(u.specialCooldown??2,u.stun||0,u.recovery||0,(this.nextThreatAt||0)-this.time,busy?busy.special.wait+ENEMY_CADENCE.tellGap:0,0);
-  return {...spec,actor:u,targetName:target.name||'灵核',targetId:target.id,readyIn,inRange:distance(u,target)<=spec.range,damage:spec.damage*(1+(u.rage||0)*.2)*((u.empoweredUntil||0)>this.time?1.25:1)*(this.activeHeroes.length===2?.85:1)};
+  return {...spec,actor:u,targetName:target.name||'灵核',targetId:target.id,readyIn,inRange:distance(u,target)<=spec.range,damage:this.specialDamage(spec)*(1+(u.rage||0)*.2)*((u.empoweredUntil||0)>this.time?1.25:1)};
  }
  // Forecast the next slot at current positions. No target locks or AI state changes.
  // An interrupted cast still owns its reserved interval until nextThreatAt.
@@ -684,7 +754,10 @@ class Game {
     continue;
    }
    if(u.recovery>0)meter.state='recover';
-   if(u.busy||!this.specialTarget(u,this.target(u,false)))continue;
+   if(u.busy||!this.specialTarget(u,this.target(u,false))){
+    if(meter.state==='waiting'&&!u.stun)meter.fill=Math.min(.9,Math.max(0,1-(u.specialCooldown??2)/8));
+    continue;
+   }
    const delay=Math.max(0,u.specialCooldown??2,u.stun||0,u.recovery||0);
    queue.push({u,spec,meter,delay});
   }
@@ -692,17 +765,36 @@ class Game {
   while(queue.length){
    queue.sort((a,b)=>Math.max(a.delay,gate)-Math.max(b.delay,gate)||leastRecentCast(a.u,b.u));
    const {u,spec,meter,delay}=queue.shift();
-   const eta=Math.max(delay,gate);
+   const eta=Math.max(delay,gate,meter.damage?1.5-(u.warningKind===spec.kind?u.warningTime:0):0);
    gate=eta+spec.wind+ENEMY_CADENCE.tellGap;
    if(u.recovery>0||u.stun>0)continue;
    // Gold in the last 4s, orange for the final 1.6s. Full only on actual lock.
    meter.eta=eta;
    meter.fill=Math.min(.98,Math.max(0,1-eta/8));
-   meter.state=eta<=1.6?'soon':eta<=4?'warm':'cool';
+   // Leave enough time to bank three energy from empty, including reaction and travel.
+   meter.state=eta<=1.6?'soon':eta<=(spec.kind==='siege'?6.5:4)?'warm':'cool';
   }
   return meters;
  }
+ // Accumulate time from the visible queue, never from local cooldown alone.
+ // A new target in range, a changed move or a change of queue gets a fresh tell.
+ advanceWarnings(dt){
+  const meters=this.threatMeters();
+  for(const u of this.units){
+   if(!u.side)continue;
+   const m=meters.get(u.id);
+   const kind=m?.state==='soon'&&m.damage?m.kind:null;
+   u.warningTime=kind?(kind===u.warningKind?u.warningTime:0)+dt:0;
+   u.warningKind=kind;
+  }
+ }
+ canLock(u){
+  if(this.arena!=='clearing')return true;
+  const spec=this.enemySpec(u);
+  return !!spec&&(!spec.damage||u.warningKind===spec.kind&&u.warningTime>=1.5-1e-8);
+ }
  specialTarget(u,t){
+  if(this.defenseTrial&&u.kind==='boss'&&u.siegeNext)return this.core;
   const spec=this.enemySpec(u);if(this.supportTrial&&u.trait==='priest')t=this.supportChantTarget();if(!spec||!t||t.objective||t.hp<=0)return null;
   if(u.trait==='ambush'&&t.kind!=='lure')t=this.mains.filter(h=>h.hp>0&&this.valid(h.x,h.y)&&distance(u,h)<=260).sort((a,b)=>b.range-a.range)[0]||t;
   if(distance(u,t)>spec.range)return null;
@@ -723,6 +815,7 @@ class Game {
   if(kind==='ambush'&&!this.valid(p.x,p.y))return false;
   if(kind==='charge')for(let i=0;i<=20;i++)if(!this.valid(u.x+(p.x-u.x)*i/20,u.y+(p.y-u.y)*i/20))return false;
   p.rage=u.rage||0;p.damage*=1+p.rage*.2;if(kind!=='chant'&&(u.empoweredUntil||0)>this.time){p.damage*=1.25;u.empoweredUntil=0;}
+  if(this.defenseTrial&&u.kind==='boss')u.siegeNext=kind!=='siege';
   u.special=p;u.lastSpecialAt=this.time;u.specialCooldown=spec.cooldown;this.nextThreatAt=this.time+spec.wind+ENEMY_CADENCE.tellGap;return true;
  }
  specialContains(p,t){
@@ -731,7 +824,7 @@ class Game {
   const k=d?Math.max(0,Math.min(1,((t.x-p.from.x)*dx+(t.y-p.from.y)*dy)/d)):0;
   return Math.hypot(t.x-p.from.x-dx*k,t.y-p.from.y-dy*k)<=p.r;
  }
- specialDamage(p){return p.damage*(this.activeHeroes.length===2?.85:1);}
+ specialDamage(p){return p.damage*(this.activeHeroes.length===2&&p.kind!=='siege'?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
   if(u.stun>0){u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
@@ -742,7 +835,7 @@ class Game {
   u.special=null;if(p.damage>0){u.telegraphedAttacks=(u.telegraphedAttacks||0)+1;if(u.telegraphedAttacks%ENEMY_CADENCE.telegraphsPerBasic===0)u.basicCredits=Math.min(1,(u.basicCredits||0)+1);this.stats.enemyTelegraphs=(this.stats.enemyTelegraphs||0)+1;if(this.battleLedger?.enemy)this.battleLedger.enemy.special.count++;}if(u.trait==='rage'){u.rage=0;u.rageClock=0;}
   if(p.kind==='chant'){if(this.supportTrial){const t=this.supportBoss();if(t&&t.id===p.targetId&&distance(t,u)<=420){t.empoweredUntil=this.time+30;t.linkOwner=u.id;t.linkUntil=this.time+30;}}else for(const t of this.units.filter(t=>t.side&&t.hp>0&&t.id!==u.id&&distance(t,u)<=180))t.empoweredUntil=this.time+10;this.effects.push({kind:'text',text:'共鸣 · 下次大招强化',x:u.x,y:u.y,life:1.2,max:1.2});}
   let blocked=false,hits=0,allShielded=true;
-  for(const t of [...this.units,this.core])if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);hits++;if((t.shield||0)<damage)allShielded=false;if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
+  for(const t of this.coreActive?[...this.units,this.core]:this.units)if(p.damage>0&&t.hp>0&&!t.side&&this.specialContains(p,t)){const damage=this.specialDamage(p);hits++;if((t.shield||0)<damage)allShielded=false;if(t.hero!==undefined&&t.shield>=damage)blocked=true;this.hit(t,damage,{...u,moveName:p.name,feedbackType:'enemy-skill'});}
   const trialBoss=this.supportTrial&&u.kind==='boss'&&p.damage>0;if(trialBoss)blocked=hits>0&&allShielded;
   if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){const gain=Math.min(2,this.maxEnergy-this.energy);this.energy+=gain;if(this.battleLedger){this.battleLedger.relicEnergy+=gain;this.battleLedger.relicTriggers++;}this.effects.push({kind:'text',text:'反击蓄能 +'+gain.toFixed(1),x:u.x,y:u.y,life:1.2,max:1.2});}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
@@ -761,7 +854,13 @@ class Game {
   const candidates=enemies.filter(t=>this.arena==='clearing'||t.lane===u.lane||distance(u,t)<170).sort((a,b)=>distance(u,a)-distance(u,b));
   const sight=this.arena==='clearing'&&!this.supportTrial&&u.side&&(u.kind==='boss'||u.kind==='archer'||u.trait==='crystal')?350:235;
   if(candidates[0]&&distance(u,candidates[0])<(u.side?sight:310))return candidates[0];
-  if(u.side){if(this.wave===1)return {...this.mission,objective:true};return this.core;}
+  if(u.side){
+   if(this.wave===1)return {...this.mission,objective:true};
+   if(this.defenseTrial&&distance(u,this.core)<=u.range+12)return this.core;
+   if(this.arena==='clearing')return candidates[0]||null;
+   return this.core;
+  }
+  if(this.defenseTrial&&this.units.some(e=>e.side&&e.kind==='boss'&&e.hp>0&&(e.siegeNext||e.special?.kind==='siege')))return candidates[0]||null;
   if(this.wave===1)return {...this.mission,objective:true};
   if(this.wave===2)return this.seal;
   return null;
@@ -820,7 +919,7 @@ class Game {
   if((u.hold&&!safe)||u.busy||u.stun>0||!u.speed)return;
   if(this.arena!=='clearing'||u.hero===undefined){if(distance(u,t)>(t.objective?35:u.range+12))this.move(u,t,dt);return;}
   // Stop autonomous walking during a tell; never move someone out of a locked hit for free.
-  if(this.units.some(e=>e.hp>0&&e.side&&e.special?.damage>0))return;
+  if(this.units.some(e=>e.hp>0&&e.side&&e.special?.damage>0&&(e.special.kind!=='siege'||this.specialContains(e.special,u))))return;
   const peers=this.mains.filter(h=>h!==u&&h.hp>0),radius=t.objective?Math.min(42,(t.r||88)-10):u.range+4;
   const inRange=distance(u,t)<=(t.objective?radius+4:u.range+12);
   if(u.manualPosition&&inRange)return;if(!inRange)u.manualPosition=false;
@@ -882,7 +981,7 @@ class Game {
  get dodgeRange(){return this.arena==='clearing'?115:85;}
  escapePreview(id){
   const u=this.mains.find(u=>u.id===id),hazards=this.units.filter(e=>e.hp>0&&e.side&&e.special?.damage>0).map(e=>e.special);
-  if(!u||!hazards.some(p=>this.specialContains({...p,r:p.r+18},u)))return {valid:false,reason:'当前没有需要避开的预警。'};
+  if(!u||!hazards.some(p=>this.specialContains(p,u)))return {valid:false,reason:'当前没有需要避开的预警。'};
   let failure=null;
   for(const radius of [this.dodgeRange,85,60,40,20])for(let i=0;i<32;i++){
    const a=Math.PI+i*Math.PI/16,p=this.dodgePreview(id,u.x+Math.cos(a)*radius,u.y+Math.sin(a)*radius);
@@ -923,6 +1022,7 @@ class Game {
  }
  step(dt){
   if(this.phase!=='battle'||this.paused||!Number.isFinite(dt)||dt<=0)return;
+  if(this.arena==='clearing')this.advanceWarnings(dt);
   this.time+=dt;this.waveTime+=dt;
   this.energy=Math.min(this.maxEnergy,this.energy+this.naturalRegen*dt);
   this.captureCooldown=Math.max(0,this.captureCooldown-dt);
@@ -983,7 +1083,7 @@ class Game {
    u.attack-=dt;const t=this.target(u);if(!t)continue;
    const cleanup=!u.side&&u.hero!==undefined&&this.wave>0&&!this.schedule.length&&!this.units.some(e=>e.side&&e.hp>0&&e.kind!=='seal');
    if(cleanup){this.playerMove(u,t,dt*2,true);if(t.objective||distance(u,t)>u.range+12)continue;}
-   if(u.side&&u.specialCooldown<=0&&this.enemySpecial(u,t,true))continue;
+   if(u.side&&u.specialCooldown<=0&&this.canLock(u)&&this.enemySpecial(u,t,true))continue;
    if(t.objective){if(u.side)this.enemyMove(u,t,dt);else this.playerMove(u,t,dt);continue;}
    if(u.side){this.enemyMove(u,t,dt);}else if(!cleanup)this.playerMove(u,t,dt);
    if(distance(u,t)>u.range+12)continue;

@@ -80,8 +80,9 @@ function mechanismPanel(ids){const keys=[...new Set(ids.flatMap(id=>CARDS[id].me
 
 function battleRecap(){
  const l=game.battleLedger;if(!l)return '';const n=x=>Math.round(x),last=l.deaths.at(-1)||[...l.hits].sort((a,b)=>b.damage-a.damage)[0],d=l.damage,s=l.spent;
+ const defense=game.defenseTrial?'<p>灵核剩余 '+Math.ceil(game.core.hp)+' / '+game.core.max+'　守核破招 '+(l.breaks||0)+' 次，其中双兽接力 '+(l.links||0)+' 次</p>':'';
  const enemy=l.enemy,amount=x=>x>0&&x<.1?'&lt;0.1':Number((x||0).toFixed(1)),enemyRecap=enemy?'<p class="recap-enemy">本场敌方出手：普攻 '+enemy.basic.count+' 次（主力扣血 '+amount(enemy.basic.hp)+' / 吸盾 '+amount(enemy.basic.shield)+'）；已完成伤害大招 '+enemy.special.count+' 次（主力扣血 '+amount(enemy.special.hp)+' / 吸盾 '+amount(enemy.special.shield)+'）。</p><small>次数含对其他目标的出手，大招落空也计；不计吟唱、打断及死亡前未完成的蓄力。扣血/吸盾仅统计我方主力，不含灵核、诱饵或召唤物；每场重新计数。</small>':'';
- return '<details class="battle-recap" open><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+enemyRecap+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
+ return '<details class="battle-recap" open><summary>本场复盘 · '+l.time.toFixed(0)+'秒</summary><div class="recap-heroes">'+l.heroes.map(r=>'<div><b>'+r.name+'</b><strong>'+n(r.entry)+' → '+n(r.exit??game.mains.find(u=>u.hero===r.hero)?.hp??0)+' HP</strong><small>承伤 '+n(r.damage)+' · 盾吸收 '+n(r.absorbed)+' · 实际治疗 '+n(r.healed)+'</small></div>').join('')+'</div><p>灵能投入：进攻 '+s.offense+' / 保护 '+s.defense+' / 闪避 '+s.dodge+' / 捕获 '+s.capture+'</p><p>有效伤害：普攻 '+n(d.basic)+' / 技能 '+n(d.skill)+' / 毒 '+n(d.poison)+' / 持续与其他 '+n(d.other)+'</p>'+(last?'<p class="recap-hit">'+(last.dead?'倒下事件：':'近期最大受击：')+last.time.toFixed(1)+'秒 '+last.target+' ← '+last.source+' · '+last.move+' −'+n(last.damage)+' HP</p>':'<p>本场主力没有受到生命伤害。</p>')+(game.relics.includes('counterflow')?'<p>反击蓄能器：触发 '+(l.relicTriggers||0)+' 次，实际返还 '+(l.relicEnergy||0).toFixed(1)+' 灵能；自然回能 ×0.8</p>':'')+defense+enemyRecap+'<small>按实际扣血/吸收统计，不含过量伤害；受击摘要保留最近12次，不推断最佳策略。</small></details>';
 }
 function reset(wave=0){dodgeDrag=null;dodgePreview=null;
  lockedCaster=null;cardDrag=null;replaceSkill=null;hidePicker();
@@ -134,21 +135,59 @@ function dodgeTiming(u){
  if(!hit?.loss)return '';
  const wait=(1-game.availableEnergy)/game.naturalRegen;
  // Never promise a last-frame escape on the same tick as impact.
- return wait+1/60<hit.wait?(Math.ceil(wait*10)/10).toFixed(1)+'s 够闪':'回能不及';
+ return wait+1/60<hit.wait?(Math.ceil(wait*10)/10).toFixed(1)+'s 可闪':'回能不及';
 }
+function displayHp(n){return n>0?Math.max(1,Math.round(n)):0;}
 function partyUI(){
  if(dodgeDrag?.portrait)return;
- const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>Math.ceil(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)+':'+dodgeTiming(u)+':'+Math.ceil(game.incoming(u)?.loss||0)+':'+(u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact.at:'')).join());
+ const key=game.hand.join()+Math.floor(game.availableEnergy)+game.damageCarry.join()+game.orders.length+game.paused+game.phase+'|'+(game.phase==='setup'?game.wounds.join()+game.tactic+game.activeHeroes.join():game.mains.map(u=>displayHp(u.hp)+':'+Math.ceil(u.shield)+':'+Math.ceil(u.dodgeCooldown)+':'+!!u.busy+':'+(u.stun>0)+':'+threatened(u)+':'+canBlockWarning(u)+':'+dodgeTiming(u)+':'+displayHp(u.hp-(game.incoming(u)?.loss||0))+':'+(u.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact.at:'')).join());
  if($('party').dataset.key===key)return;$('party').dataset.key=key;
  $('party').innerHTML=HEROES.map((h,i)=>{
   const u=game.mains.find(u=>u.hero===i),dead=u&&u.hp<=0;
-  const state=!game.activeHeroes.includes(i)?'候补 · 战前可换':game.phase==='setup'?(Math.ceil(game.journeyHP(i))+' / '+game.journeyMax(i)+(game.wounds[i]?' · 带伤':'')+' · 4招'):dead?'倒下 · 留下残响':u?Math.ceil(u.hp)+' / '+u.max+(u.shield>0?' · '+(game.wardInfo(u)?'援盾 ':'盾 ')+Math.ceil(u.shield)+(u.shieldTime>0?' · '+Math.ceil(u.shieldTime)+'s后衰减':' · 衰减中'):'')+(u.busy?' · 施法中':u.stun>0?' · 被控制':''):'';
+  const state=!game.activeHeroes.includes(i)?'候补 · 战前可换':game.phase==='setup'?(Math.ceil(game.journeyHP(i))+' / '+game.journeyMax(i)+(game.wounds[i]?' · 带伤':'')+' · 4招'):dead?'倒下 · 留下残响':u?displayHp(u.hp)+' / '+u.max+(u.shield>0?' · '+(game.wardInfo(u)?'援盾 ':'盾 ')+Math.ceil(u.shield)+(u.shieldTime>0?' · '+Math.ceil(u.shieldTime)+'s后衰减':' · 衰减中'):'')+(u.busy?' · 施法中':u.stun>0?' · 被控制':''):'';
   if(!game.activeHeroes.includes(i))return '';
   const danger=game.phase==='battle'&&threatened(u),guarded=danger&&canBlockWarning(u),incoming=game.incoming(u),impact=u?.lastImpact&&game.time-u.lastImpact.at<1.5?u.lastImpact:null;
   const evade=u&&!dead?(danger?game.escapePreview(u.id):game.dodgePreview(u.id,u.x+20,u.y)):null;const ready=evade?.valid;
-  const shortState=game.arena==='clearing'&&u&&!dead?(guarded?'盾可挡':danger?(ready?'点闪 · 1费':game.availableEnergy<1?(dodgeTiming(u)||'缺灵能'):'无法闪避'):u.shield>0?Math.ceil(u.hp)+'  ⛨'+Math.ceil(u.shield):Math.ceil(u.hp)+' / '+u.max):state;
-  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+h.name+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+shortState+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
+  const warned=game.arena==='clearing'&&danger&&!dead;
+  const title=warned?(guarded?'盾可挡':ready?'点闪 1费':game.availableEnergy<1?(dodgeTiming(u)||'缺灵能'):'无法闪避'):h.name;
+  const shortState=warned?displayHp(u.hp)+' → '+displayHp(u.hp-incoming.loss):
+   game.arena==='clearing'&&u&&!dead?(u.shield>0?displayHp(u.hp)+'  ⛨'+Math.ceil(u.shield):displayHp(u.hp)+' / '+u.max):state;
+  return '<button class="hero-status '+(dead?'fallen':'')+(danger?' threatened':'')+(guarded?' guarded':'')+'" data-dodge-hero="'+i+'" '+(game.phase!=='battle'||dead?'disabled':'')+' aria-label="'+h.name+'，'+state+'。拖头像到战场闪避"><span class="hero-sigil">'+portrait(i)+'<b class="hero-index">'+(game.activeHeroes.indexOf(i)+1)+'</b></span><span class="hero-copy"><b>'+title+(impact?' <mark class="hero-impact">'+(impact.hp>0?'−'+Math.ceil(impact.hp):'⛨ 挡下')+'</mark>':'')+'</b><small>'+shortState+'</small><span class="hero-health"><i style="width:'+(u?Math.max(0,u.hp/u.max)*100:100)+'%"></i></span><em>'+(danger&&!guarded?(incoming?'血−'+Math.ceil(incoming.loss)+' · ':'范围边缘 · '):'')+(guarded?'◈ 可挡 · 留盾反击':dead?'残响支援':ready?(danger?'点按避险 · 1费':'拖动闪避 · 1费'):evade?.reason||'待命')+'</em></span></button>';
  }).join('');
+}
+function responseCues(intent,boss){
+ const siege=game.siegeBoss;
+ for(const el of $('hand').querySelectorAll('[data-slot]')){
+  const slot=+el.dataset.slot,id=game.hand[slot],c=CARDS[id];
+  if(!c)continue;
+  const cue=el.querySelector('.effect-cue');
+  let text='',kind='';
+  if(!game.orderForSlot(slot)&&(siege||boss?.recovery>0&&c.cost>=3&&c.damage)){
+   const guard=c.type==='shield'||c.allyShield;
+   const choices=game.casters(id).units;
+   const target=guard?choices.find(h=>!h.busy):boss;
+   if(target){
+    const p=game.commandPreview(slot,target.x,target.y);
+    if(p.valid){
+     const delay=game.impactDelay(c,p)+1/60;
+     if(siege){
+      const action=game.siegeResponse(c,p,p.casterId);
+      if(action&&action!=='repeat'){
+       if(delay>=intent.wait){text='来不及';kind='late';}
+       else{
+        text=(guard?'加盾':'打首领')+(action==='break'?'破招':'接力');
+        kind=action;
+       }
+      }
+     }else if(delay<boss.recovery){text='打首领 ×1.5';kind='break';}
+    }
+   }
+  }
+  if((kind||el.dataset.response)&&(kind!==el.dataset.response||text!==cue.textContent)){
+   el.dataset.response=kind;
+   cue.textContent=text||handEffect(c,game.casters(id).echo);
+  }
+ }
 }
 function ui(){
  const setup=game.phase==='setup',opening=game.phase==='opening',battle=game.phase==='battle';
@@ -168,19 +207,27 @@ function ui(){
  $('field-note').textContent=game.wave===1?game.mission.goal+' · '+(game.control||0).toFixed(1)+'/14s':game.mission.goal;
  if(game.arena==='clearing'){
   if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?'击破封印':'守卫灵核';
-  if(opening)$('field-note').textContent=['怒气变橙时留费 · 点头像闪避','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
+  if(opening)$('field-note').textContent=['准星点闪 · 灵核靠双兽或重招守护','击破护链或用毒绕过 · 占点 14 秒','躲开烈焰 · 集火右下封印'][game.wave];
  }
  if(battle)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
  $('formation').hidden=!setup;$('battle-controls').hidden=setup;
  const lockedHit=game.arena==='clearing'&&battle&&intent?.locked&&intent.damage>0;
+ const boss=game.arena==='clearing'&&battle?game.supportBoss():null;
+ const siege=lockedHit&&intent.kind==='siege';
+ const preparing=boss?.siegeNext&&!lockedHit&&['warm','soon'].includes(game.threatMeters().get(boss.id)?.state);
  const slowed=game.regenSlowed;
  document.body.classList.toggle('has-telegraph',!!lockedHit);
  $('field-note').classList.toggle('locked-hit',!!lockedHit);
- $('field-note').classList.toggle('safe-hit',!!lockedHit&&!slowed);
+ $('field-note').classList.toggle('safe-hit',!!lockedHit&&!slowed&&!siege);
+ $('field-note').classList.toggle('siege-ready',!!preparing);
+ if(preparing)$('field-note').textContent='即将攻核 · 留两只的牌或 3 费重招';
  if(lockedHit){
   const cover=game.mains.some(u=>game.incoming(u));
-  const outcome=slowed?Math.ceil(intent.damage)+' 伤':cover?'盾可挡':'主力安全';
-  $('field-note').textContent=intent.name+'  '+(Math.ceil(intent.wait*10)/10).toFixed(1)+'s  ·  '+outcome;
+  const response=mode==='card'&&selected>=0?game.responsePreview(preview,intent):'';
+  const partner=siege&&intent.firstCaster&&game.mains.find(h=>h.hp>0&&h.id!==intent.firstCaster);
+  const result=siege?(partner?'1/2 · 换'+partner.name:'双兽接力 / 3费+'):slowed?Math.round(intent.damage)+' 伤':cover?'盾可挡':'主力安全';
+  const title=siege?'灵核 −'+Math.ceil(intent.damage):intent.name;
+  $('field-note').textContent=title+'  '+(Math.ceil(intent.wait*10)/10).toFixed(1)+'s  ·  '+(response||result);
  }
  $('intel').hidden=!setup;$('quick').hidden=!setup;$('loadout').hidden=false;$('mission-picker').hidden=!setup;
  $('tactics').hidden=!setup;$('party-picker').hidden=!setup;$('party-mode').value=String(game.activeHeroes.length);for(let j=0;j<3;j++){const el=$('roster-'+j);el.parentElement.hidden=j>=game.activeHeroes.length;el.value=String(game.activeHeroes[j]??0);for(const option of el.options)option.disabled=game.activeHeroes.includes(+option.value)&&+option.value!==game.activeHeroes[j];}
@@ -199,7 +246,7 @@ function ui(){
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
   $('detail').textContent='敌情：'+game.enemyIntel.map(e=>e.name).join('、')+'。上场 '+game.activeHeroes.length+' 只，每只 4 招，共享 '+game.partyCards.length+' 张牌库；四张随机手牌。';
-  if(game.arena==='clearing')$('detail').textContent=['敌人血条下是怒气。橙色准星亮起时留 1 费闪避。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
+  if(game.arena==='clearing')$('detail').textContent=['准星亮留 1 费闪。菱形亮留两只的牌或 3 费重招。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。'][game.wave];
   const key=JSON.stringify(game.placed)+'|'+selected+'|'+game.activeHeroes.join();
   if($('formation').dataset.key!==key){$('formation').dataset.key=key;$('formation').innerHTML=HEROES.map((h,i)=>!game.activeHeroes.includes(i)?'':'<button class="beast '+(selected===i?'selected':'')+'" data-hero="'+i+'" aria-pressed="'+(selected===i)+'"><span class="icon">'+h.icon+'</span><span><b>'+h.name+'</b><small>'+h.desc+' · '+(game.placed[i]?'已就位':'待摆放')+'</small></span></button>').join('');}
  }else{
@@ -244,6 +291,7 @@ function ui(){
    }).join('');
   }
  }
+ if(game.arena==='clearing'&&battle&&!cardDrag)responseCues(intent,boss);
  const actionState=battle?(dodgePreview||preview):null;
  document.body.dataset.aimState=actionState?(!actionState.valid?'blocked':actionState.approach?'approach':'ready'):'';
  if(actionState&&!actionState.valid){

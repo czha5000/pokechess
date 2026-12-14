@@ -386,5 +386,24 @@ body[data-arena=clearing] .threat-meter[data-kind=chant]{--heat:#e4a1ff}
 }
 .threat-meter[data-kind=chant] svg{background:#5f3279}
 .threat-meter:is([data-state=soon],[data-state=locked]) svg{display:block}
+body[data-arena=clearing] .threat-meter[data-state=waiting]{--heat:#a1a99c}
+body[data-arena=clearing] .threat-meter[data-kind=siege][data-state=soon]{--heat:#ffd563}
+.threat-meter[data-kind=siege] svg{background:#714411;color:#ffec99}
+.threat-meter[data-kind=siege][data-state=warm] svg{display:block}
+body[data-arena=clearing][data-phase=battle] main .field #field-note.siege-ready{
+ display:block!important;background:#493219f5;border:1px solid #ffd588;color:#ffeca4;
+ font:700 12px/17px system-ui!important;pointer-events:none
+}
+body[data-arena=clearing] #party .hero-status.threatened .hero-copy b{color:#ffcb93;white-space:nowrap;font-size:10px;line-height:13px}
+body[data-arena=clearing] #party .hero-status.threatened .hero-copy small{font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+body[data-arena=clearing] #party .hero-status.guarded .hero-copy b{color:#a9edff}
+body[data-arena=clearing] #hand .card[data-response=break]{box-shadow:0 0 0 2px #ffe485,0 0 10px #ffda6155}
+body[data-arena=clearing] #hand .card[data-response=first]{box-shadow:0 0 0 1.5px #6ee6cf}
+body[data-arena=clearing] #hand .card[data-response=break] .effect-cue{background:#ffe6a4;color:#5c3209}
+body[data-arena=clearing] #hand .card[data-response=first] .effect-cue{background:#c5f4e0;color:#104d3a}
+body[data-arena=clearing] #hand .card[data-response=late] .effect-cue{color:#9d3829}
+@media(max-width:740px){
+ body[data-arena=clearing][data-phase=battle] main .field #field-note.locked-hit{font-size:11px!important;padding-inline:6px!important}
+}
 body[data-arena=clearing] .world-unit.enemy:not(.is-setup)>.forecast-copy{top:15px}
 body[data-arena=clearing] .state-badge.recovering{background:#123f3bea;color:#c7ffe7;border:1px solid #7cd7bc;font-weight:700}

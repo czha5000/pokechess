@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v44-325c3e13d6.js';
+import {woodland,referenceBounds} from './woodland.v45-1deb08f8fb.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -111,12 +111,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  const pickGeo=geo(new THREE.SphereGeometry(1,12,8)),pickMat=new THREE.MeshBasicMaterial({visible:false});materials.add(pickMat);
  function facingTarget(u,game){
   if(game.phase!=='battle')return null;
-  const distance=t=>Math.hypot(u.x-t.x,u.y-t.y),enemies=game.units.filter(t=>t.hp>0&&t.side!==u.side&&t.kind!=='seal');
-  if(u.side){const lure=enemies.find(t=>t.kind==='lure'&&distance(t)<175);if(lure)return lure;const attacker=game.retaliationTarget(u);if(attacker)return attacker;}
-  const nearest=enemies.filter(t=>true).sort((a,b)=>distance(a)-distance(b))[0];
-  if(nearest&&distance(nearest)<(u.side?235:310))return nearest;
-  if(game.wave===1)return {...game.mission,objective:true};
-  return u.side?game.core:game.wave===2?game.seal:null;
+  return u.special?.kind==='siege'?game.core:game.target(u,false);
  }
  // Sample existing clips against game time. The renderer never schedules damage.
  function pose(a,key,seconds){
@@ -165,6 +160,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  }
  // The strip lives under the health bar; warning icons never resize its anchor.
  const intentGlyphs={
+  siege:'<path d="M12 2 21 12 12 22 3 12Z"/><path d="m12 7 4 5-4 5-4-5Z" fill="currentColor"/>',
   bomb:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>',
   slam:'<path d="M5 4l7 6 7-6M5 11l7 6 7-6M3 21h18"/>',
   charge:'<path d="M5 19 19 5M8 5h11v11M4 11l6-6"/>',
@@ -216,7 +212,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    stripe.style.width=Math.min(u.hp,incoming.loss)/u.max*100+'%';
   }
   a.el.classList.toggle('in-danger',!!incoming&&incoming.loss>0);a.el.classList.toggle('can-block',!!incoming&&incoming.loss<=0);
-  a.el.querySelector('.danger-copy').textContent=incoming?(incoming.loss>0?'血 −'+Math.ceil(incoming.loss):'⛨ 可挡'):'';
+  a.el.querySelector('.danger-copy').textContent=incoming?(incoming.loss>0?'血 −'+Math.max(1,Math.round(Math.min(u.hp,incoming.loss))):'⛨ 可挡'):'';
   a.el.querySelector('.hurt-copy').textContent=impact?(impact.hp>0?'−'+Math.ceil(impact.hp)+' HP'+(impact.shield>=1?' · ⛨−'+Math.round(impact.shield):''):'⛨ 挡下'+Math.round(impact.shield)):'';
   a.el.classList.toggle('relay-open',!!u.side&&game.active(u.relay));
   // Poison owns its own channel: recovery, control and armor must never replace its count.
@@ -259,7 +255,8 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    // copy must not resize/re-sort the anchor and push every nearby bar around.
    if(!a.el.classList.contains('is-setup')){
     const half=a.unit.kind==='boss'?38:26;
-    let x=clamp(p.x,half+6,viewW-half-6),y=clamp(p.y,model.paused?65:42,viewH-88);
+    // Status badges sit above the bar. Reserve their space even before they appear.
+    let x=clamp(p.x,half+6,viewW-half-6),y=clamp(p.y,a.unit.side?69:model.paused?65:42,viewH-88);
     for(const b of occupied){
      if(y<b.bottom&&y+28>b.top&&x-half<b.right&&x+half>b.left){
       const left=b.left-half-4,right=b.right+half+4;
@@ -302,7 +299,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   for(const u of game.units.filter(u=>u.hp>0)){
    if(u.trait==='guard'){const t=game.units.find(t=>t.id===u.guardTarget&&t.hp>0);if(t&&game.guardFor(t)===u)beam(u.id+'link',{...u,h:.35},{...t,h:.35},'#8fe4ff',.8,.025);}
    if(game.active(u.breach))effect(u.id+'breach','ring',u.x,u.y,37,'#ffe89b');
-   if(game.supportTrial&&u.kind==='boss'&&(u.counterUntil||0)>game.time)effect(u.id+'counter','ring',u.x,u.y,49,'#98f1d0',.8,.08);
+   if(u.kind==='boss'&&(u.counterUntil||0)>game.time)effect(u.id+'counter','ring',u.x,u.y,49,'#98f1d0',.8,.08);
    const p=u.special;if(!p)continue;
    if(game.supportTrial&&p.kind==='chant'){const t=game.units.find(t=>t.id===p.targetId&&t.hp>0);if(t){beam(u.id+'chant-link',{...u,h:.55},{...t,h:.55},'#e0a8ff',.85,.045);effect(t.id+'empower-target','ring',t.x,t.y,49,'#e0a8ff',.85,.08);label(u.id+'chant-label','强化 → '+Math.max(0,p.wait).toFixed(1)+'s',(u.x+t.x)/2,(u.y+t.y)/2,.8,'gold');}effect(u.id+'casting','ring',u.x,u.y,32,'#e0a8ff',.8,.08);continue;}
    if(p.damage>0&&game.phase==='battle')showDanger(game,p,!!dodgePreview||selected>=0||mode==='capture');
