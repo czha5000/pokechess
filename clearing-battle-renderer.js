@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v49-cae11c26a6.js';
+import {woodland,referenceBounds} from './woodland.v50-5f41d51b0f.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -143,7 +143,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   if(a.kind!=='boss'&&u.side&&u.special){a.enemyRelease=game.time+u.special.wait;a.enemyAction=['bomb','chant'].includes(u.special.kind)?'001fight_d':'001fight_b';a.enemyFollowStart=u.special.kind==='charge'?1.1:.65;const anticipation=u.special.kind==='charge'&&u.special.wait<.28?.65+.45*clamp(1-u.special.wait/.28,0,1):.65*Math.min(1,clamp(1-u.special.wait/u.special.wind,0,1)/.45);pose(a,a.enemyAction,anticipation);a.lastAttack=u.attack;return;}
   if(a.enemyRelease!==undefined&&game.time>=a.enemyRelease&&game.time-a.enemyRelease<.4){pose(a,a.enemyAction,(a.enemyFollowStart||.65)+(1.75-(a.enemyFollowStart||.65))*(game.time-a.enemyRelease)/.4);a.lastAttack=u.attack;return;}
   const cast=game.pending.find(p=>p.casterId===u.id&&p.stage==='windup');
-  if(cast){a.cast={id:cast.id,release:game.time+cast.wait,point:{x:cast.x,y:cast.y}};const c=window.DeployGame.CARDS[cast.card];pose(a,'001fight_d',1.05*clamp(1-cast.wait/c.wind,0,1));}
+  if(cast){a.cast={id:cast.id,release:game.time+cast.wait,point:{x:cast.x,y:cast.y}};const c=game.cards[cast.card];pose(a,'001fight_d',1.05*clamp(1-cast.wait/c.wind,0,1));}
   else if(a.cast&&game.time-a.cast.release<.45&&(a.cast.released||game.pending.some(p=>p.id===a.cast.id&&p.stage==='flight'))){a.cast.released=true;pose(a,'001fight_d',1.05+Math.max(0,game.time-a.cast.release)/.45*(2.625-1.05));}
   else{
    a.cast=null;
@@ -218,7 +218,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   // Poison owns its own channel: recovery, control and armor must never replace its count.
   const stacks=game.active(u.poison)?u.poison.stacks:0,poison=a.el.querySelector('.poison-badge');
   if(stacks>(a.poisonStacks||0))a.poisonUpAt=game.time;
-  const future=(u.poisonSeeds||[]).reduce((n,s)=>n+s.remaining*Math.max(1,Math.floor((window.DeployGame.CARDS[s.card]?.poison||2)*s.potency)),0);
+  const future=(u.poisonSeeds||[]).reduce((n,s)=>n+s.remaining*Math.max(1,Math.floor((game.cards[s.card]?.poison||2)*s.potency)),0);
   a.el.querySelector('.poison-future').textContent=future?'待+'+future:'';
   a.poisonStacks=stacks;poison.hidden=!(stacks>0||future>0);a.el.classList.toggle('poisoned',stacks>0);
   a.el.querySelector('.poison-count').textContent=stacks>0||future>0?String(stacks):'';
@@ -323,7 +323,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   game.fields.forEach((f,i)=>{const heal=f.kind==='healfield';effect('field'+i,'disk',f.x,f.y,f.r,heal?'#93e6ab':'#ff984f',.23);effect('field-edge'+i,'ring',f.x,f.y,f.r,heal?'#c2f8cf':'#ffc77d');label('field-label'+i,(heal?'恢复':'火区')+' '+Math.ceil(f.life)+'s',f.x,f.y,.12,heal?'heal':'gold');});
   function route(key,path){if(!path)return;for(let i=1;i<path.length;i++)beam(key+i,path[i-1],path[i],'#c3f4ff',.8,.012);const end=path[path.length-1];if(end){effect(key+'end','ring',end.x,end.y,17,'#c3f4ff');label(key+'text','施法位置',end.x,end.y,.12);}}
   for(const o of game.orders)route(o.id,o.path);if(preview?.approach&&hover)route('preview',preview.path);
-  for(const p of game.pending){const c=window.DeployGame.CARDS[p.card],u=game.mains.find(u=>u.id===p.casterId);effect(p.id+'target','ring',p.x,p.y,p.r,'#8fe4ff',dangerActive?.2:.6);if(p.stage==='windup'&&u){effect(p.id+'caster','ring',u.x,u.y,33,'#fff3c0');}else if(p.from){const t=1-clamp(p.wait/p.total,0,1);const color=c.poison||c.poisonGrow||c.poisonBurst?'#d998ff':c.type==='shield'?'#92deff':c.type==='heal'?'#a0ffb2':'#ffda72';
+  for(const p of game.pending){const c=game.cards[p.card],u=game.mains.find(u=>u.id===p.casterId);effect(p.id+'target','ring',p.x,p.y,p.r,'#8fe4ff',dangerActive?.2:.6);if(p.stage==='windup'&&u){effect(p.id+'caster','ring',u.x,u.y,33,'#fff3c0');}else if(p.from){const t=1-clamp(p.wait/p.total,0,1);const color=c.poison||c.poisonGrow||c.poisonBurst?'#d998ff':c.type==='shield'?'#92deff':c.type==='heal'?'#a0ffb2':'#ffda72';
    const at=f=>({x:p.from.x+(p.x-p.from.x)*f,y:p.from.y+(p.y-p.from.y)*f,h:.28+Math.sin(f*Math.PI)*.32});
    const q=at(t);beam(p.id+'trail',at(Math.max(0,t-.25)),q,color,.7,.033);
    effect(p.id+'bolt','orb',q.x,q.y,c.cost>=3?11:7,color,1,q.h);}}
@@ -340,7 +340,7 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
   if(f.hpDamage>=1)label('hit'+i,'−'+Math.round(f.hpDamage),f.x,f.y,.85+(1-alpha)*.35,tone,alpha);if(f.shieldDamage>=1)label('shieldhit'+i,'⛨ −'+Math.round(f.shieldDamage),f.x+35,f.y,.65+(1-alpha)*.35,'damage-shield',alpha);return;}if(f.kind==='text'&&(/^−[0-9]/.test(f.text)||f.text.startsWith('完整格挡')))return;if(dangerActive&&['text','line'].includes(f.kind))return;const a=clamp(f.life/f.max,0,1)*(dangerActive?.3:1);if(f.kind==='text')label('fx'+i,f.text,f.x,f.y,.9+(1-a)*.3,'damage',a);else if(f.kind==='line')beam('fx'+i,{x:f.x,y:f.y,h:.3},{x:f.tx,y:f.ty,h:.3},f.side?'#ffc4ac':'#edffcc',a,.015);else{effect('fx'+i,'ring',f.x,f.y,f.r*(1.3-a*.3),f.kind==='enemy-impact'?'#ff795f':'#ffe4a7',a,.085);if(f.text&&f.kind!=='enemy-impact')label('fxlabel'+i,f.text,f.x,f.y,.65,'gold',a);}});
   if(mode==='capture'){for(const u of game.units.filter(u=>u.side&&u.hp>0&&u.capturable)){effect(u.id+'capture','ring',u.x,u.y,35,'#ffe3a2');label(u.id+'capturetext',u.hp/u.max<=.5?Math.round(game.capturePreview(u.id).probability*100)+'%':'需削弱',u.x,u.y,(heights[u.kind]||.7)+.3,'gold');}}
   else if(selected>=0&&hover&&['battle','setup'].includes(game.phase)){
-   const setup=game.phase==='setup',c=window.DeployGame.CARDS[game.hand[selected]],valid=setup?game.valid(aim.x,aim.y,'home'):preview?.valid,col=valid?'#8fffe1':'#a09aae';
+   const setup=game.phase==='setup',c=game.cards[game.hand[selected]],valid=setup?game.valid(aim.x,aim.y,'home'):preview?.valid,col=valid?'#8fffe1':'#a09aae';
    effect('aim','ring',aim.x,aim.y,setup?32:c?.r||32,col);effect('aim-fill','disk',aim.x,aim.y,setup?32:c?.r||32,col,.12);if(c?.centerRadius&&!setup)effect('aim-center','ring',aim.x,aim.y,c.centerRadius,'#fff2d2');
    if(preview?.caster&&!setup){effect('range','ring',preview.caster.x,preview.caster.y,preview.range,'#c6efde',.5);effect('caster','ring',preview.caster.x,preview.caster.y,34,'#fff5ba');beam('aimline',preview.caster,aim,col,.7,.013);}
    if(preview?.coop){for(const id of preview.coop.targets){const u=game.units.find(u=>u.id===id);if(u)effect(id+'coop','ring',u.x,u.y,39,'#c8ffa8');}preview.coop.links.forEach((l,i)=>beam('coop'+i,l.from,l.to,'#b4f5d0'));}

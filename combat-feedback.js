@@ -1,7 +1,7 @@
 // Forecast current-state resolution on an isolated snapshot, never the live engine.
 (function(){
 function forecast(game,slot,x,y,casterId){
- const p=game.preview(slot,x,y,casterId),card=DeployGame.CARDS[p.card];
+ const p=game.preview(slot,x,y,casterId),card=game.cards[p.card];
  if(!p.valid||!card)return {valid:false,targets:[]};
  if(!['blast','heal','shield','cycle'].includes(card.type))return {valid:true,deferred:true,targets:[],message:'持续／移动效果 · 命中后结算'};
  const copy=Object.assign(Object.create(Object.getPrototypeOf(game)),structuredClone(game));

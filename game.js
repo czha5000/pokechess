@@ -123,15 +123,15 @@ const RELICS = [
  {id:'chime',name:'断咏钟',tag:'打断',desc:'用眩晕打断一次敌人蓄力，返 1 费。空放无效。',fits:c=>c.stun}
 ];
 const RELIC_BY_ID=Object.fromEntries(RELICS.map(r=>[r.id,r]));
-function fitsRelic(r,ids){
- const cards=ids.map(id=>CARDS[id]);
+function fitsRelic(r,ids,catalog=CARDS){
+ const cards=ids.map(id=>catalog[id]);
  return (!r.fits||cards.some(r.fits))&&(r.id!=='arc'||cards.some(c=>c.damage));
 }
 // Roll once on victory. Loot never consumes the deck or combat RNG stream.
 function draftRelics(g){
  const owned=new Set(g.relics),previous=new Set(g.previousOffers);
  const loot={randomState:(g.seed^Math.imul(g.wave+1,0x9e3779b9))>>>0};
- const pool=RELICS.filter(r=>!owned.has(r.id)&&fitsRelic(r,g.partyCards));
+ const pool=RELICS.filter(r=>!owned.has(r.id)&&fitsRelic(r,g.partyCards,g.cards));
  const result=[];
  function take(test){
   const list=pool.filter(r=>!result.includes(r.id)&&test(r));
@@ -213,19 +213,19 @@ const MECHANICS={
  lure:{name:'诱饵',text:'引导附近敌人的后续选敌，已有蓄力落点不会因此改变。持续时间或生命耗尽后消失；全队同时只保留一个。'},
  summon:{name:'召唤',text:'生成两只自动战斗的风速狗，存在10秒，全队最多4只。它们不计入上场主力，也不延迟全主力倒下的失败判定。'}
 };
-Object.entries(CARDS).forEach(([id,c])=>{
+function describeMechanisms(c){
  const keys=[],notes=[];if(c.poison||c.control||c.damage){keys.push('relay');notes.push(c.poison||c.control?'施加状态后留下6秒同伴追击机会。':'可兑现同伴追击：基础伤害+50%（至少16），不消耗毒层。');}c.controlKind=c.control?(c.requires==='lightning'?'paralysis':'control'):null;
- if(c.poison){keys.push('poison');notes.push('施加中毒'+c.poison+'层；无上限，不重置结算计时。');if(c.poisonSeed)notes.push('2秒、4秒后各追加2层；每次毒种独立计时，收割不移除毒种。');}
+ if(c.poison){keys.push('poison');notes.push('施加中毒'+c.poison+'层；无上限，不重置结算计时。');if(c.poisonSeed)notes.push('2秒、4秒后各追加'+c.poison+'层；每次毒种独立计时，收割不移除毒种。');}
  if(c.poisonCopy)notes.push('命中后将最近的另一名敌人补到相同层数，不降低已有毒层，不复制毒种。残响同步层数按45%折算。');
  if(c.doubleShield)notes.push('先按命中时已有护盾额外增加100%，再加本招护盾；残响按效力缩减增加量。');
  if(c.expose)notes.push('中心目标易伤4秒：受到直接伤害提高25%，不叠层，不提高中毒或灼烧。');
- if(c.shieldBash){keys.push('armor','shield');notes.push('按命中时盾量追加50%伤害，不消耗护盾。');}
- if(c.poisonGrow||c.poisonBurst){keys.push('poison');notes.push(c.poisonGrow?'毒层翻倍再加7层，残响只增加（当前毒层＋7）×45%，向下取整。':'一次造成'+c.burstBase+'＋毒层×'+c.poisonBurst+'的伤害，保留层数和自然计时。');}
+ if(c.shieldBash){keys.push('armor','shield');notes.push('按命中时盾量追加'+((c.bashRate||.5)*100)+'%伤害，不消耗护盾。');}
+ if(c.poisonGrow||c.poisonBurst){keys.push('poison');notes.push(c.poisonGrow?c.growthFactor===3?'毒层变为3倍，残响增加当前毒层的90%，向下取整。':'毒层翻倍再加7层，残响只增加（当前毒层＋7）×45%，向下取整。':'一次造成'+c.burstBase+'＋毒层×'+c.poisonBurst+'的伤害，保留层数和自然计时。');}
  if(c.control){keys.push(c.controlKind);notes.push('施加'+(c.controlKind==='paralysis'?'麻痹':'牵制')+c.control+'秒：移动减速35%，不叠加。');}
  if(c.stun){keys.push('stun');notes.push('眩晕'+c.stun+'秒，并打断蓄力。');}
  if(c.allySetupBonus){keys.push('setup');notes.push('异常增伤：同伴施加的中毒／麻痹／牵制满足条件，额外+'+c.allySetupBonus+'伤害，不随状态数量叠加。');}
- if(c.harvest){keys.push('harvest','poison');notes.push('收割全部毒层，每层+2伤害；可消费自身毒层。');}
- if(c.shieldStrike){keys.push('armor','shield');notes.push('护甲转伤，通常耗尽盾，自加盾×1.5，同伴授盾×3。');}
+ if(c.harvest){keys.push('harvest','poison');notes.push('收割全部毒层，每层+'+(c.harvestRate||2)+'伤害；可消费自身毒层。');}
+ if(c.shieldStrike){keys.push('armor','shield');notes.push('护甲转伤，'+(c.retainShield?'保留一半盾':'通常耗尽盾')+'，自加盾×1.5，同伴授盾×3。');}
  if(c.type==='shield'||c.shield||c.allyShield){keys.push('shield');notes.push('护盾可累加；4秒未获盾后开始逐步衰减。');}
  if(c.type==='dash'&&!c.quickDodge){keys.push('displacement','breach');notes.push('携援盾位移至少45并命中落点，可消耗至多20盾施加5秒破绽。');}
  if(c.pull||c.push)keys.push('displacement');
@@ -233,24 +233,135 @@ Object.entries(CARDS).forEach(([id,c])=>{
  if(c.type==='lure')keys.push('lure');if(c.type==='pack')keys.push('summon');
  if(c.damage){keys.push('poison','breach');if(!c.harvest)notes.push('直接命中可消费同伴破绽，不会消耗毒层。');}
  c.mechanisms=[...new Set(keys)];if(c.recoveryNote)notes.push(c.recoveryNote);c.ruleNotes=notes.join(' ');
-});
+}
+Object.values(CARDS).forEach(describeMechanisms);
 CARDS.thunderwave.desc='单体'+CARDS.thunderwave.damage+'伤害 · 眩晕0.4秒 · 麻痹4秒（移动减速35%）';
 CARDS.electroball.desc='单体'+CARDS.electroball.damage+'伤害 · 异常增伤+'+CARDS.electroball.allySetupBonus+'（要求同伴施加的异常）';
 CARDS.hex.desc='单体'+CARDS.hex.damage+'伤害 · 异常增伤+'+CARDS.hex.allySetupBonus+'（要求同伴施加的异常）';
 
 function validBuild(b){return !!b&&b.version===1&&Array.isArray(b.activeHeroes)&&[2,3].includes(b.activeHeroes.length)&&new Set(b.activeHeroes).size===b.activeHeroes.length&&b.activeHeroes.every(i=>Number.isInteger(i)&&!!HEROES[i])&&Array.isArray(b.loadouts)&&[3,5,HEROES.length].includes(b.loadouts.length)&&b.loadouts.every((ids,i)=>Array.isArray(ids)&&ids.length===4&&new Set(ids).size===4&&ids.every(id=>canLearn(i,id)||retiredSkills.includes(id)));}
+// A run starts with a functional pair. Finishing moves and utility compete for four slots.
+const STARTERS=[
+ ['waterneedle','shell','shieldbash','rush'],
+ ['spark','fire','meteor','ember'],
+ ['needle','gale','bolt','flight'],
+ ['venom','vine','blossom','harvest'],
+ ['grit','rockrush','shieldbash','shieldstrike'],
+ ['needle','thunderwave','electroball','voltswitch'],
+ ['poisonseed','shadowpin','shadowball','hex']
+];
+function skillBranches(id){
+ const c=CARDS[id];
+ const branch=(name,text,patch)=>({name,text,patch});
+ const light=()=>branch('轻巧','消耗 '+c.cost+' → '+(c.cost-1)+' 费',{cost:c.cost-1});
+ const reach=()=>branch('远投','射程 '+c.range+' → '+(c.range+100),{range:c.range+100});
+ const wide=()=>branch('广域','半径 '+c.r+' → '+(c.r+40),{r:c.r+40});
+ const damage=()=>{const n=Math.round(c.damage*1.5);return branch('强击','基础伤害 '+c.damage+' → '+n,{damage:n});};
+ const shield=n=>branch('坚壁','护盾 '+c.amount+' → '+n,{amount:n});
+ switch(id){
+  case 'venom':return [branch('浓毒','中毒 3 → 6 层',{poison:6}),branch('双针','同时命中最近的另一名敌人',{doubleTarget:true})];
+  case 'toxinjet':return [branch('浓缩','中毒 7 → 11 层',{poison:11}),branch('凝滞','6 秒内自然毒伤照常结算，不掉层',{holdPoison:6})];
+  case 'proliferate':return [branch('裂变','毒层直接变为 3 倍，取消额外 7 层',{growthFactor:3,growBonus:0}),light()];
+  case 'toxinburst':return [branch('剧变','100 + 毒层 ×6，首领硬直时 ×7',{poisonBurst:6}),branch('传染','击杀时将全部毒层加给最近的另一名敌人',{transfer:true})];
+  case 'poisonseed':return [branch('深植','起手和后续每次施毒 2 → 3 层',{poison:3}),reach()];
+  case 'toxicmist':return [branch('浓雾','先加 7 层毒，再扩散',{poison:7}),light()];
+  case 'harvest':return [branch('丰收','每层毒的伤害 2 → 4，仍清毒',{harvestRate:4}),light()];
+  case 'meteor':return [branch('聚焦','中心伤害 224 → 300',{centerDamage:300}),branch('星雨','溅射 78 → 145，半径 +35',{damage:145,r:c.r+35})];
+  case 'shieldstrike':return [branch('留甲','每次保留一半护盾，仍按全盾结算',{retainShield:.5}),damage()];
+  case 'shieldbash':return [branch('重盾','盾量转伤倍率 0.5 → 1，仍留盾',{bashRate:1}),light()];
+  case 'grit':return [shield(28),branch('并肩','落点范围内所有友方获得盾',{singleAlly:false})];
+  case 'bulwark':return [shield(95),light()];
+  case 'shell':return [shield(40),wide()];
+  case 'ember':return [shield(75),light()];
+  case 'blossom':return [branch('荆甲','护盾 20 → 42，治疗不变',{allyShield:42}),wide()];
+  case 'mend':return [branch('覆羽','治疗时额外给予 18 盾',{allyShield:18}),wide()];
+  case 'spring':return [branch('长流','持续时间 6 → 9 秒',{life:9}),wide()];
+  case 'lure':case 'substitute':return [branch('坚韧','替身生命 +45',{hp:c.hp+45}),branch('纠缠','吸引时间 +2 秒',{life:c.life+2})];
+  case 'pack':return [branch('长驱','持续时间 10 → 16 秒',{life:16}),light()];
+  case 'thunderwave':case 'bolt':case 'snare':return [branch('震荡','眩晕时间 +0.7 秒',{stun:+(c.stun+.7).toFixed(1)}),c.single?light():wide()];
+  case 'hex':case 'electroball':return [branch('共振','同伴异常追加伤害 +60',{allySetupBonus:c.allySetupBonus+60}),light()];
+  case 'vine':case 'tide':return [branch('漩涡','聚拢距离 +45',{pull:c.pull+45}),wide()];
+  case 'gale':return [branch('逆风','击退距离 +50',{push:c.push+50}),light()];
+  case 'shadowpin':return [branch('锁影','牵制时间 3 → 6 秒',{control:6}),damage()];
+ }
+ if(c.type==='dash')return [branch('护身','位移落地时自身护盾 +25',{shield:(c.shield||0)+25}),branch('飞跃','位移射程 +85',{range:c.range+85})];
+ return [damage(),c.cost>1?light():reach()];
+}
+function upgradedSkill(id,index){
+ const b=skillBranches(id)[index],base=CARDS[id];
+ const c={...base,...b.patch,name:base.name+'⁺',upgradeName:b.name,upgradeText:b.text};
+ if(c.transfer||c.poisonBurst===6)c.recoveryNote='首领硬直时毒层倍率额外 +1。';
+ if(c.retainShield)c.recoveryNote='普通命中与硬直命中均保留一半护盾。';
+ describeMechanisms(c);
+ return c;
+}
+function lootPicker(seed){
+ const rng={randomState:seed>>>0};
+ return list=>list[Math.floor(Game.prototype.random.call(rng)*list.length)];
+}
 class Game {
- constructor({arena = 'bridges',seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
+ constructor({arena = 'bridges',growth=false,seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0} = {}) {
   this.arena=arena;this.seed=seed; this.randomState=seed; this.phase='setup'; this.paused=false;this.pauseSource=null;this.pauseRemaining=12; this.wave=0;
   this.time=0; this.waveTime=0; this.maxEnergy=8;this.openingEnergy=arena==='clearing'?4:6;this.energy=this.openingEnergy;this.baseRegen=arena==='clearing'?1/2.7:.5;this.regen=this.baseRegen; this.power=1; this.serial=0;
   this.core={id:'core',x:65,y:250,hp:260,max:260,side:0,kind:'core'};
   this.units=[]; this.mains=[]; this.fields=[]; this.effects=[]; this.pending=[];this.orders=[];
   this.activeHeroes=[0,1,2];this.placed=HEROES.map(()=>null); this.loadouts=HEROES.map(h=>h.skills.slice(0,4));
+  this.growth=growth&&arena==='clearing';this.skillOffers=[];this.growthLog=[];this.upgradedCards=null;this.lootSource='';
+  if(this.growth){this.activeHeroes=[1,3];this.loadouts=STARTERS.map(row=>row.slice());}
   this.tactic=null;this.coopEvents=[];this.coopSeen=new Set();
   this.hand=[]; this.refilling=[]; this.deck=[]; this.discard=[]; this.mulliganUsed=false;
   this.damageCarry=HEROES.map(()=>0);this.relics=[];this.relicOffers=[];this.previousOffers=[];this.lastRelic=null; this.wounds=HEROES.map(()=>false); this.captured=[]; this.captureCooldown=0;
   this.stats={played:0,damage:0,healed:0,lured:0,captureAttempts:0,captures:0,cooperations:0,trios:0,coopDamage:0};
   this.message='七只候选精灵，上场两或三只，每只四招。';
+ }
+ get cards(){return this.upgradedCards||CARDS;}
+ get skillReward(){return this.growth&&this.phase==='reward'&&this.skillOffers.length>0;}
+ // Rewards have a private RNG stream. Inspecting the alternatives cannot reroll a hand.
+ draftSkills(){
+  const pick=lootPicker(this.seed^Math.imul(this.wave+1,0x874e1c59));
+  const offers=[],available=[...new Set(this.partyCards)].filter(id=>!this.cards[id].upgradeName);
+  const upgrade=pick(available);
+  offers.push({kind:'upgrade',id:upgrade});
+  for(const owner of this.activeHeroes){
+   const choices=HEROES[owner].skills.filter(id=>canLearn(owner,id)&&!this.loadouts[owner].includes(id)&&
+    !offers.some(a=>a.id===id)&&this.loadouts[owner].some(out=>this.canReplace(owner,out,id)));
+   if(choices.length)offers.push({kind:'learn',owner,id:pick(choices)});
+   else offers.push({kind:'upgrade',id:pick(available.filter(id=>!offers.some(o=>o.id===id)))});
+  }
+  return offers;
+ }
+ canReplace(owner,out,id){
+  if(!this.activeHeroes.includes(owner)||!canLearn(owner,id)||!this.loadouts[owner].includes(out)||this.loadouts[owner].includes(id))return false;
+  const next=this.activeHeroes.flatMap(i=>this.loadouts[i].map(k=>i===owner&&k===out?id:k)).map(k=>this.cards[k]);
+  return next.some(c=>c.poison)||!next.some(c=>c.poisonGrow||c.poisonBurst||c.harvest);
+ }
+ takeSkill(index,choice){
+  if(!this.skillReward||!Number.isInteger(index))return false;
+  const offer=this.skillOffers[index];
+  if(!offer)return false;
+  const {kind,owner,id}=offer;
+  if(kind==='learn'){
+   if(!this.canReplace(owner,choice,id))return false;
+   this.loadouts[owner][this.loadouts[owner].indexOf(choice)]=id;
+  }else{
+   if(![0,1].includes(choice)||!this.partyCards.includes(id)||this.cards[id].upgradeName)return false;
+   // Same-name copies share an upgrade, just as they share the choice of caster.
+   this.upgradedCards={...this.cards,[id]:upgradedSkill(id,choice)};
+  }
+  this.growthLog.push({...offer,choice,wave:this.wave});
+  return this.completeDraft();
+ }
+ skipSkill(){
+  if(!this.skillReward)return false;
+  this.growthLog.push({kind:'skip',wave:this.wave});
+  return this.completeDraft();
+ }
+ completeDraft(){
+  this.skillOffers=[];
+  if(!this.lootSource)return this.leaveCamp();
+  // Filter relics only after the new skill or its changed energy cost has been applied.
+  this.relicOffers=draftRelics(this);
+  return true;
  }
  // A skill hit opens the shell for both partners. Passive hits cannot refresh it.
  shellClosed(u){return this.arena==='clearing'&&u.kind==='boss'&&!(u.openUntil>this.time);}
@@ -268,11 +379,12 @@ class Game {
  get encounterCount(){return WAVE_PLANS[this.wave].length;}
  get enemyIntel(){return [...new Set(WAVE_PLANS[this.wave].map(w=>w[1]))].map(id=>({id,name:ENEMIES[id].name,advice:id==='boss'&&this.arena==='clearing'?['焰弹和轰击灵核交替。守核时两只各命中或授盾一次，或用 3 费以上重招直接破招','守点重锤 / 远程焰弹','远程烈焰','决战只需击败首领，或先打断蓄怒冲撞'][this.wave]+' · '+ENEMY_INFO[id]:enemyMovement(ENEMIES[id]).name+' · '+ENEMY_INFO[id]}));}
  exportBuild(){return {version:1,activeHeroes:[...this.activeHeroes],loadouts:this.loadouts.map(a=>[...a])};}
- applyBuild(b){if(this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
+ applyBuild(b){if(this.growth||this.phase!=='setup'||!validBuild(b))return false;this.activeHeroes=[...b.activeHeroes].sort();this.loadouts=HEROES.map((h,i)=>upgradeLoadout(b.loadouts[i]||h.skills.slice(0,4),i));this.tactic=null;this.quick();return true;}
  get partyCards(){return this.activeHeroes.flatMap(i=>this.loadouts[i]);}
  setParty(ids){
+  if(this.growth&&(this.wave||ids?.length!==2))return false;
   if(this.phase!=='setup'||!Array.isArray(ids)||![2,3].includes(ids.length)||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!HEROES[i]))return false;
-  this.activeHeroes=[...ids].sort();if(this.activeHeroes.some(i=>!this.placed[i]))this.quick();return true;
+  this.activeHeroes=[...ids].sort();if(this.growth)this.tactic=null;if(this.activeHeroes.some(i=>!this.placed[i]))this.quick();return true;
  }
  get rewardRelics(){
   if(this.arena==='clearing')return this.relicOffers.map(id=>RELIC_BY_ID[id]);
@@ -305,17 +417,24 @@ class Game {
  quick(){if(this.phase==='setup'){this.placed=HEROES.map(()=>null);const points=this.arena==='clearing'?[{x:360,y:130},{x:280,y:360},{x:370,y:250}]:[{x:375,y:155},{x:265,y:155},{x:355,y:345}];this.activeHeroes.forEach((id,j)=>this.placed[id]={...points[j]});}} 
  setTactic(id){
   const tactic=TACTICS[id];if(this.phase!=='setup'||!tactic)return false;
-  if(tactic.party)this.setParty(tactic.party);this.tactic=id;this.loadouts=tactic.loadouts.map(a=>[...a]);
+  if(this.growth&&(this.wave||tactic.party?.length!==2))return false;
+  if(tactic.party)this.setParty(tactic.party);this.tactic=id;
+  if(!this.growth)this.loadouts=tactic.loadouts.map(a=>[...a]);
   this.quick();if(this.arena!=='clearing'&&this.activeHeroes.every(i=>i<3))this.placed.splice(0,3,{x:370,y:190},{x:265,y:155},{x:345,y:290});
-  this.message=tactic.guide+' 起手仍然随机，可继续调整阵型与配招。';return true;
+  this.message=this.growth?'双兽各带四招，查看起手时随机获得一件遗物。':tactic.guide+' 起手仍然随机，可继续调整阵型与配招。';return true;
  }
  swapSkill(owner,outId,inId){
-  if(this.phase!=='setup'||!canLearn(owner,inId)||this.loadouts[owner].includes(inId))return false;
+  if(this.growth||this.phase!=='setup'||!canLearn(owner,inId)||this.loadouts[owner].includes(inId))return false;
   const i=this.loadouts[owner].indexOf(outId);if(i<0)return false;
   this.loadouts[owner][i]=inId;this.tactic=null;return true;
  }
  start(){
   if(this.phase!=='setup'||this.activeHeroes.some(i=>!this.placed[i]||this.loadouts[i].length!==4||new Set(this.loadouts[i]).size!==4||this.loadouts[i].some(id=>!canLearn(i,id))))return false;
+  if(this.growth&&!this.wave&&!this.relics.length){
+   const pool=RELICS.filter(r=>fitsRelic(r,this.partyCards,this.cards));
+   this.applyRelic(lootPicker(this.seed^0x742b31ac)(pool).id);
+  }
+  this.eliteDefeated=false;
   this.mains=this.activeHeroes.map(i=>{
    const p=this.placed[i];
    const max=this.journeyMax(i),u=this.unit({...HEROES[i],hp:max,hero:i},p.x,p.y);u.hp=this.journeyHP(i);if(this.arena==='clearing')u.range=Math.max(120,u.range);return u;
@@ -361,14 +480,20 @@ class Game {
   const alive=owners.filter(u=>u.hp>0),echo=owners.length>0&&!alive.length;
   return {echo,units:echo?this.mains.filter(u=>u.hp>0):alive};
  }
- get reservedEnergy(){return (this.orders||[]).reduce((n,o)=>n+CARDS[o.card].cost,0);}
+ get reservedEnergy(){return (this.orders||[]).reduce((n,o)=>n+this.cards[o.card].cost,0);}
  // Multiple exposed allies share one penalty. Full cover or a clean exit ends it.
  get regenSlowed(){
   return this.arena==='clearing'&&this.phase==='battle'&&this.mains.some(h=>h.hp>0&&this.incoming(h)?.loss>0);
  }
  get naturalRegen(){return this.regen*(this.regenSlowed ? .5 : 1);}
  get availableEnergy(){return this.energy-this.reservedEnergy;}
- skillTargets(c,point){const targets=this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.r);return c.single?targets.sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id)).slice(0,1):targets;}
+ skillTargets(c,point){
+  const targets=this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.r);
+  if(!c.single||!targets.length)return targets;
+  const primary=targets.sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id))[0];
+  const other=c.doubleTarget&&this.copyTarget(primary);
+  return other?[primary,other]:[primary];
+ }
  meteorTarget(c,point){return this.units.filter(u=>u.side&&u.hp>0&&distance(u,point)<=c.centerRadius).sort((a,b)=>distance(a,point)-distance(b,point)||a.id.localeCompare(b.id))[0];}
  orderForSlot(slot){return this.orders.find(o=>o.slot===slot);}
  approachPath(caster,point,range){
@@ -391,7 +516,7 @@ class Game {
   const p=this.commandPreview(slot,x,y,casterId);
   if(!p.valid)return this.fail(p.reason);
   if(!p.approach)return this.cast(slot,x,y,casterId);
-  const c=CARDS[this.hand[slot]];
+  const c=this.cards[this.hand[slot]];
   const o={id:'o'+(++this.serial),slot,card:this.hand[slot],casterId:p.casterId,x,y,path:p.path};
   this.orders.push(o);p.caster.busy=o.id;this.message=p.caster.name+'正在靠近 · '+c.name+'（点击该牌取消）';return true;
  }
@@ -404,7 +529,7 @@ class Game {
   for(const o of [...this.orders]){
    const u=this.mains.find(u=>u.id===o.casterId);
    if(!u||u.hp<=0||u.stun>0||this.hand[o.slot]!==o.card){this.cancelOrder(o.slot);continue;}
-   const range=CARDS[o.card].range*(this.casters(o.card).echo?.7:1);
+   const range=this.cards[o.card].range*(this.casters(o.card).echo?.7:1);
    if(distance(u,o)<=range){this.cancelOrder(o.slot);this.cast(o.slot,o.x,o.y,u.id);continue;}
    const d=distance(u,o),stop=Math.max(0,range-2);
    const destination=this.arena==='clearing'?{x:o.x+(u.x-o.x)/d*stop,y:o.y+(u.y-o.y)/d*stop}:o;
@@ -412,7 +537,7 @@ class Game {
   }
  }
  comboHint(slot){
-  const c=CARDS[this.hand[slot]];if(!c||this.orderForSlot(slot)||this.availableEnergy<c.cost)return null;
+  const c=this.cards[this.hand[slot]];if(!c||this.orderForSlot(slot)||this.availableEnergy<c.cost)return null;
   for(const u of this.casters(this.hand[slot]).units){
    if(u.busy||u.stun>0)continue;
    for(const t of this.units.filter(t=>t.side&&t.hp>0)){
@@ -426,7 +551,7 @@ class Game {
   }return null;
  }
  preview(slot,x,y,preferredId){
-  const id=this.hand[slot],c=CARDS[id],point={x,y};
+  const id=this.hand[slot],c=this.cards[id],point={x,y};
   if(!c)return {valid:false,reason:'此手牌位正在补牌。'};
   if(c.quickDodge){const units=this.casters(id).units,unit=preferredId?units.find(u=>u.id===preferredId):units.slice().sort((a,b)=>distance(a,point)-distance(b,point))[0];return unit?this.dodgePreview(unit.id,x,y,slot):{valid:false,reason:'没有存活的主力可以施法。'};}
   const {echo,units:available}=this.casters(id),range=c.range*(echo?.7:1);
@@ -455,7 +580,7 @@ class Game {
   const p=this.preview(slot,x,y,expectedCasterId);
   if(expectedCasterId&&p.casterId!==expectedCasterId)return this.fail('施法者已变化，请看新的高亮后再次确认。');
   if(!p.valid)return this.fail(p.reason);
-  const id=this.hand[slot],c=CARDS[id],caster=p.caster;
+  const id=this.hand[slot],c=this.cards[id],caster=p.caster;
   if(c.quickDodge)return this.dodge(caster.id,x,y,slot);
   this.energy-=c.cost;if(this.battleLedger)this.battleLedger.spent[['shield','heal','healfield','lure'].includes(c.type)?'defense':'offense']+=c.cost;this.hand[slot]=null;this.stats.played++;
   if(this.relics.includes('twin')){
@@ -511,7 +636,10 @@ class Game {
    this.nextThreatAt=Math.max(this.nextThreatAt,u.counterUntil);
   }
  }
- growthLayers(u,potency){return Math.max(1,Math.floor((u.poison.stacks+CARDS.proliferate.growBonus)*potency));}
+ growthLayers(u,potency){
+  const c=this.cards.proliferate;
+  return Math.max(1,Math.floor((u.poison.stacks*((c.growthFactor||2)-1)+c.growBonus)*potency));
+ }
  copyTarget(u){
   return this.units.filter(t=>t.side&&t.hp>0&&t!==u&&t.kind!=='seal')
    .sort((a,b)=>distance(a,u)-distance(b,u)||a.id.localeCompare(b.id))[0];
@@ -539,12 +667,13 @@ class Game {
   this.coopEvents.push(event);if(this.coopEvents.length>8)this.coopEvents.shift();
   this.effects.push({kind:'coop',x:target.x,y:target.y,r:40,text:ids.length===3?'三兽合击':kind,life:1.4,max:1.4});
  }
- applyPoison(u,p,amount=Math.max(1,Math.floor((CARDS[p.card]?.poison||3)*p.potency))){
+ applyPoison(u,p,amount=Math.max(1,Math.floor((this.cards[p.card]?.poison||3)*p.potency))){
   if(u.hp<=0||amount<=0)return;
   if(!p.delayedPoison)this.markRelay(u,p);
   const old=this.active(u.poison)?u.poison:null;
   if(!old&&!p.delayedPoison&&!p.copied&&this.relics.includes('spore')){amount+=3;this.triggerRelic('spore',3,'层');}
-  u.poison={skipNext:old?.skipNext||false,sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??(p.poisonAt??this.time)+2};}
+  const holdUntil=Math.max(old?.holdUntil||0,this.cards[p.card]?.holdPoison?this.time+this.cards[p.card].holdPoison*p.potency:0);
+  u.poison={holdUntil,skipNext:old?.skipNext||false,sourceId:p.casterId,token:p.id,stacks:(old?.stacks||0)+amount,strength:p.potency,until:Infinity,nextTick:old?.nextTick??(p.poisonAt??this.time)+2};}
 
  // Process both clocks chronologically; seed additions precede damage on equal timestamps.
  tickPoison(u){
@@ -557,7 +686,7 @@ class Game {
     const preserve=this.relics.includes('amber')&&poison.skipNext;
     if(this.relics.includes('amber'))poison.skipNext=!poison.skipNext;
     if(preserve)this.triggerRelic('amber',1,'层');
-    else poison.stacks=Math.max(0,poison.stacks-1);
+    else if(damageAt>poison.holdUntil+1e-9||!poison.holdUntil)poison.stacks=Math.max(0,poison.stacks-1);
     if(!poison.stacks)u.poison=null;
    }
   }
@@ -567,7 +696,7 @@ class Game {
  relayMark(u,casterId){return this.active(u.relay)&&u.relay.sourceId!==casterId?u.relay:null;}
  setupMark(u,casterId){return [u.poison,u.controlTag].find(m=>this.active(m)&&m.sourceId!==casterId);}
  skillHit(u,base,p,source){
-  const poison=u.poison,c=CARDS[p.card],setup=c?.allySetupBonus&&this.setupMark(u,p.casterId),relay=c?.damage>0&&this.relayMark(u,p.casterId);
+  const poison=u.poison,c=this.cards[p.card],setup=c?.allySetupBonus&&this.setupMark(u,p.casterId),relay=c?.damage>0&&this.relayMark(u,p.casterId);
   if(u.hp>0&&(setup||relay)){
    const setupExtra=setup?c.allySetupBonus*Math.min(setup.strength??1,p.potency)*this.power:0;
    const baseDamage=c.centerDamage&&p.primaryTargetId===u.id?c.centerDamage:c.damage;
@@ -580,7 +709,7 @@ class Game {
    this.cooperate(setupExtra>=relayExtra?'异兽协攻':'同伴追击',u,[mark.sourceId,p.casterId],p.id+':setup:'+u.id);
   }
   if(u.hp>0&&this.active(poison)&&poison.stacks>0&&poison.lastProc!==p.id&&c?.harvest){
-   const stacks=poison.stacks,extra=stacks*2*p.potency*this.power;
+   const stacks=poison.stacks,extra=stacks*(c.harvestRate||2)*p.potency*this.power;
    poison.lastProc=p.id;poison.stacks-=stacks;if(!poison.stacks)u.poison=null;this.stats.coopDamage+=poison.sourceId!==p.casterId?Math.max(0,Math.min(u.hp,base+extra)-Math.min(u.hp,base)):0;
    this.cooperate('孢毒接力',u,[poison.sourceId,p.casterId],p.id+':poison:'+u.id);base+=extra;
    this.effects.push({kind:'text',text:'孢毒兑现 +'+Math.round(extra),x:u.x,y:u.y-30,life:1,max:1});
@@ -601,7 +730,7 @@ class Game {
   let highlighted=[],notes=[];
   if(c.damage){const marked=targets.filter(u=>this.relayMark(u,caster.id));highlighted.push(...marked);if(marked.length)notes.push('同伴追击：本招基础伤害+50%（至少16），每个机会只兑现一次');}
   if(c.centerRadius){const center=this.meteorTarget(c,point);if(center)highlighted.push(center);notes.push(center?'中心重击 '+center.name+' '+Math.round(c.centerDamage*potency*this.power)+'；其他目标溅射 '+Math.round(c.damage*potency*this.power):'中心35范围内无目标，仅造成外围溅射；命中时重判');}
-  if(c.harvest||c.poisonGrow||c.poisonBurst){const poisoned=targets.filter(u=>this.active(u.poison));highlighted.push(...poisoned);notes.push(c.harvest?'消耗全部毒层，每层追加2伤害':c.poisonGrow?(poisoned.length?'增加 '+this.growthLayers(poisoned[0],potency)+' 层中毒':'需先叠毒'):(poisoned.length?'立即造成 '+Math.round(this.burstDamage(c,poisoned[0],potency))+' 伤害，保留毒层':'需先叠毒'));}
+  if(c.harvest||c.poisonGrow||c.poisonBurst){const poisoned=targets.filter(u=>this.active(u.poison));highlighted.push(...poisoned);notes.push(c.harvest?'消耗全部毒层，每层追加'+(c.harvestRate||2)+'伤害':c.poisonGrow?(poisoned.length?'增加 '+this.growthLayers(poisoned[0],potency)+' 层中毒':'需先叠毒'):(poisoned.length?'立即造成 '+Math.round(this.burstDamage(c,poisoned[0],potency))+' 伤害，保留毒层':'需先叠毒'));}
   if(c.allySetupBonus){const marked=targets.filter(u=>this.setupMark(u,caster.id));highlighted.push(...marked);notes.push(marked.length?'可接同伴标记，追加至多 '+Math.round(c.allySetupBonus*potency*this.power)+' 伤害；命中时重判':'需要同伴的孢毒或牵制；自己的标记不追加协攻伤害');}
   if(c.poisonCopy&&targets[0]){
    const other=this.copyTarget(targets[0]);
@@ -711,6 +840,7 @@ class Game {
   if(done>=1||absorbed>=1)this.effects.push({kind:'damage',targetId:u.id,x:u.x,y:u.y,hpDamage:done,shieldDamage:absorbed,feedbackType:source?.feedbackType||'basic',side:u.side,life:.9,max:.9});
   if(n>=1)this.effects.push({kind:'text',x:u.x,y:u.y,text:'−'+Math.ceil(n),life:.6,max:.6});
   if(source)this.effects.push({kind:'line',x:source.x,y:source.y,tx:u.x,ty:u.y,side:source.side,life:.16,max:.16});
+  if(this.growth&&this.wave===2&&u.side&&u.kind==='boss'&&u.hp<=0)this.eliteDefeated=true;
   if(this.coreActive&&this.core.hp<=0)this.finish(false,'灵核被摧毁。');
   else if(this.mains.length>0&&this.mains.every(h=>h.hp<=0))this.finish(false,'上场主力全部倒下。');
   else if(this.finale&&u.side&&u.kind==='boss'&&u.hp<=0)this.finish(true,'决战首领已被击败。');
@@ -735,7 +865,7 @@ class Game {
  // Estimate from current positions and active shields. Orders, other casts and movement can change it.
  responsePreview(p,intent){
   if(!p?.valid||!p.caster||!intent?.locked||!intent.damage)return '';
-  const c=CARDS[p.card],delay=this.impactDelay(c,p);
+  const c=this.cards[p.card],delay=this.impactDelay(c,p);
   const late=delay+1/60>=intent.wait;
   const lateText='来不及 · 约慢 '+Math.max(.1,delay-intent.wait).toFixed(1)+'s';
   if(intent.kind==='siege'){
@@ -775,7 +905,7 @@ class Game {
   if(!answer||boss!==this.siegeBoss||answer==='repeat')return;
   const cast=boss.special;
   if(answer==='first'){cast.firstCaster=p.casterId;return;}
-  const linked=cast.firstCaster&&cast.firstCaster!==p.casterId&&CARDS[p.card].cost<3&&!CARDS[p.card].stun;
+  const linked=cast.firstCaster&&cast.firstCaster!==p.casterId&&this.cards[p.card].cost<3&&!this.cards[p.card].stun;
   this.restCaster(p.casterId);
   if(linked){
    this.restCaster(cast.firstCaster);
@@ -788,7 +918,7 @@ class Game {
   if(!linked)this.effects.push({kind:'text',text:'破招 · 硬直4秒',x:boss.x,y:boss.y,life:1.3,max:1.3});
  }
  resolve(p){
-  const c=CARDS[p.card],s=p.potency,source={...p.from,side:0};
+  const c=this.cards[p.card],s=p.potency,source={...p.from,side:0};
   const siege=this.siegeBoss,answer=siege&&this.siegeResponse(c,p,p.casterId);
   let allies=this.units.filter(u=>u.hp>0&&!u.side&&distance(u,p)<=c.r);if(c.singleAlly)allies=allies.sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,1);
   const burning=[],center=c.centerRadius?this.meteorTarget(c,p):null;
@@ -797,14 +927,24 @@ class Game {
    const counter=this.recoveringBoss(u),caster=this.mains.find(h=>h.id===p.casterId);
    let armorExtra=0;
    if(c.shieldStrike&&caster?.hp>0){
-    const ward=this.wardInfo(caster),keep=counter?1/3:0;
+    const ward=this.wardInfo(caster),keep=c.retainShield||(counter?1/3:0);
     armorExtra=this.armorDamage(caster)*s*this.power;
     caster.shield*=keep;
     if(caster.ward)caster.ward.amount*=keep;
     if(ward)this.cooperate('援盾碎甲',u,[ward.sourceId,p.casterId],p.id+':armor:'+u.id);
    }
-   if(c.shieldBash&&caster)armorExtra=caster.shield*.5*s*this.power;
-   if(c.poisonGrow||c.poisonBurst){if(this.active(u.poison)){if(c.poisonGrow)u.poison.stacks+=this.growthLayers(u,s);else this.hit(u,this.burstDamage(c,u,s),{...source,attackerId:p.casterId,heavy:true,feedbackType:'skill'});}continue;}
+   if(c.shieldBash&&caster)armorExtra=caster.shield*(c.bashRate||.5)*s*this.power;
+   if(c.poisonGrow||c.poisonBurst){
+    if(!this.active(u.poison))continue;
+    if(c.poisonGrow)u.poison.stacks+=this.growthLayers(u,s);
+    else{
+     const stacks=u.poison.stacks;
+     this.hit(u,this.burstDamage(c,u,s),{...source,attackerId:p.casterId,heavy:true,feedbackType:'skill'});
+     const other=c.transfer&&u.hp<=0&&this.phase==='battle'&&this.copyTarget(u);
+     if(other)this.applyPoison(other,{...p,copied:true},Math.floor(stacks*s));
+    }
+    continue;
+   }
    const extra=c.detonate&&burn?c.detonate*s*this.power:0;
    if(c.damage>0||armorExtra>0)this.skillHit(u,(u===center?c.centerDamage*(counter?1.2:1):c.damage)*s*this.power+extra+armorExtra,{...p,primaryTargetId:center?.id},source);
    if(extra){this.cooperate('接力爆燃',u,[burn.sourceId,p.casterId],p.id+':detonate:'+u.id);this.effects.push({kind:'text',text:'接力爆燃 +'+Math.round(extra),x:u.x,y:u.y-30,life:1.2,max:1.2});}
@@ -847,7 +987,7 @@ class Game {
   if(c.type==='pack')for(const dy of [-15,15]){
    if(this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>=4)break;
    const y=this.valid(p.x,p.y+dy)?p.y+dy:p.y;
-   this.units.push(this.unit({kind:'wolf',name:'风速狗',hp:75*s,atk:13*s,range:30,speed:66,life:10},p.x,y));
+   this.units.push(this.unit({kind:'wolf',name:'风速狗',hp:75*s,atk:13*s,range:30,speed:66,life:c.life||10},p.x,y));
   }
   if(c.type==='dash'){
    const u=this.mains.find(u=>u.id===p.casterId);
@@ -1142,7 +1282,10 @@ class Game {
   if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
   this.phase=success?(this.wave===this.missionCount-1?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
-  if(this.phase==='reward'&&this.arena==='clearing')this.relicOffers=draftRelics(this);
+  if(this.phase==='reward'&&this.growth){
+   this.lootSource=this.wave===0?'溪口宝箱':this.wave===2&&this.eliteDefeated?'精英战利品':'';
+   this.skillOffers=this.draftSkills();
+  }else if(this.phase==='reward'&&this.arena==='clearing')this.relicOffers=draftRelics(this);
  }
  campPreview(i){
   const max=HEROES[i].hp+(this.relics.includes('vital')?35:0);
@@ -1151,24 +1294,28 @@ class Game {
   return {max,before,after};
  }
  healWound(i){
-  if(this.phase!=='reward'||!HEROES[i]||this.campHealUsed||(!this.wounds[i]&&!this.damageCarry[i]))return false;
+  if(this.phase!=='reward'||this.skillReward||!HEROES[i]||this.campHealUsed||(!this.wounds[i]&&!this.damageCarry[i]))return false;
   const {max,after}=this.campPreview(i);
   this.wounds[i]=false;this.damageCarry[i]=max-after;this.campHealUsed=true;return this.leaveCamp();
  }
  choose(id){
   if(this.phase!=='reward'||this.campHealUsed||this.relics.includes(id)||!this.rewardRelics.some(r=>r.id===id))return false;
+  this.applyRelic(id);return this.leaveCamp();
+ }
+ applyRelic(id){
   // Vitality expands capacity. Carry existing wounds through the new maximum.
   const before=id==='vital'&&this.arena==='clearing'?HEROES.map((_,i)=>this.journeyHP(i)):null;
   this.relics.push(id);
   if(before)before.forEach((hp,i)=>{this.damageCarry[i]=Math.max(0,this.journeyMax(i)-hp-10);});
-  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.arena!=='clearing'&&this.relics.includes('counterflow')?.8:1);return this.leaveCamp();
+  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.arena!=='clearing'&&this.relics.includes('counterflow')?.8:1);
  }
  leaveCamp(){
-  if(this.phase!=='reward'||this.wave>=this.missionCount-1)return false;
-  this.previousOffers=this.relicOffers;this.relicOffers=[];this.lastRelic=null;
+  if(this.phase!=='reward'||this.skillReward||this.wave>=this.missionCount-1)return false;
+  if(this.relicOffers.length)this.previousOffers=this.relicOffers;
+  this.relicOffers=[];this.lastRelic=null;this.lootSource='';
   this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
   this.hand=[];this.refilling=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
-  this.message='下一关 · '+this.mission.goal+'。损血保留，可调整阵型与配招。';return true;
+  this.message='下一关 · '+this.mission.goal+(this.growth?'。损血保留，可调整阵型。':'。损血保留，可调整阵型与配招。');return true;
  }
  // The portrait quotes the next escape, ordinary positioning outside a tell costs one.
  dodgeCost(u){return 1+(this.arena==='clearing'&&u?u.fatigue||0:0);}
@@ -1217,7 +1364,7 @@ class Game {
   const slot=-1,echo=false;
   const range=this.dodgeRange*(echo?.7:1);if(!Number.isFinite(x)||!Number.isFinite(y))return {valid:false,reason:'无效落点。',caster:u,x:u.x,y:u.y};
   const d=distance(u,{x,y}),scale=d>range?range/d:1,point={x:u.x+(x-u.x)*scale,y:u.y+(y-u.y)*scale};let reason='';
-  const cost=this.moveCost(u),ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+CARDS[o.card].cost,0);
+  const cost=this.moveCost(u),ownReserve=this.orders.filter(o=>o.casterId===id).reduce((n,o)=>n+this.cards[o.card].cost,0);
   if(this.phase!=='battle')reason='战斗中才能闪避。';else if(this.paused)reason='已暂停，继续后再拖动。';else if(u.stun>0)reason='被控制时不能闪避。';else if(this.availableEnergy+ownReserve<cost)reason='闪避需要'+cost+'点灵能。';else if(d<12)reason='拖出方向再松手闪避。';else if(!this.valid(point.x,point.y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点必须是陆地或桥面。';
   return {...point,caster:u,casterId:u.id,cost,valid:!reason,reason,range,slot,card:'sidestep',echo,coop:{text:'消耗'+cost+'灵能；取消前摇不退费，无无敌或护盾',targets:[],links:[]}};
  }
@@ -1266,13 +1413,13 @@ class Game {
    if(this.phase!=='battle')break;
    const caster=this.mains.find(u=>u.id===p.casterId);
    if(p.stage==='windup'&&(!caster||caster.hp<=0||caster.stun>0)){
-    if(caster)caster.busy=null;p.done=true;this.message=CARDS[p.card].name+'被打断，消耗不返还。';
+    if(caster)caster.busy=null;p.done=true;this.message=this.cards[p.card].name+'被打断，消耗不返还。';
    }else{
     p.wait-=dt;
     if(p.wait<=0){
      if(p.stage==='windup'){
       caster.busy=null;p.from={x:caster.x,y:caster.y};
-      if(CARDS[p.card].type==='dash'){this.resolve(p);p.done=true;}
+      if(this.cards[p.card].type==='dash'){this.resolve(p);p.done=true;}
       else {p.stage='flight';p.wait=Math.max(.12,distance(caster,p)/700);p.total=p.wait;}
      }else{this.resolve(p);p.done=true;}
     }
@@ -1342,6 +1489,6 @@ class Game {
   else if(this.wave===0&&!this.schedule.length&&!this.units.some(u=>u.side))this.finish(true,'溪口守住了。');
  }
 }
-const api={PLAYER_BASIC_INTERVAL,enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,RELIC_BY_ID,fitsRelic,MISSIONS,LANES,distance};
+const api={skillBranches,PLAYER_BASIC_INTERVAL,enemyMovement,MECHANICS,validBuild,canLearn,Game,CARDS,HEROES,TACTICS,RELICS,RELIC_BY_ID,fitsRelic,MISSIONS,LANES,distance};
 if(typeof module!=='undefined')module.exports=api;else window.DeployGame=api;
 })();

@@ -479,3 +479,49 @@ body[data-arena=clearing] #sheet .camp-heal button{display:flex;gap:4px;align-it
  .relic-shelf{margin:7px 0}
  #relic-feedback{top:40px}
 }
+
+/* Journey choices stay out of combat. The same art and role colours identify cards here and in hand. */
+body[data-arena=clearing][data-phase=setup] #tactics button.selected{background:#c8dfaf!important;color:#152f23!important}
+#mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:#0b211d;border-radius:10px;margin:0 0 8px}
+#mode-tabs button{min-height:34px;padding:5px 3px;font-size:12px;letter-spacing:1px;border-radius:7px;border:0;background:none;color:#b5cfbe;box-shadow:none}
+#mode-tabs button[aria-pressed=true]{background:#ebd6a7;color:#233329;font-weight:800}
+#growth-note{font-size:13px;line-height:1.6;color:#ffdf92;padding:6px 0}
+body[data-journey=true][data-arena=clearing][data-phase=setup] #tactics button[data-tactic=voltghost]{display:block!important}
+#starter-relic{position:absolute;z-index:7;top:23%;right:6%;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(46%,420px);padding:10px 16px;border:1px solid #b9aa7e;border-radius:14px;background:linear-gradient(115deg,#223d33fa,#102621f5);box-shadow:0 6px 18px #06131055;pointer-events:none}
+#starter-relic b{display:block;font-size:15px;color:#ffe4ab}
+#starter-relic small{display:block;font-size:13px;line-height:1.5;color:#e0eddf;margin-top:2px}
+#starter-relic .relic-icon{width:40px;height:40px;flex-shrink:0}
+body[data-arena=clearing] #sheet:has(.skill-draft){background:radial-gradient(ellipse at 20% 0,#28483a,#102822 78%);border:1px solid #8b9671;border-radius:18px}
+.skill-draft .camp-title button{color:#e0dec7;border:1px solid #838e74;background:#102820;min-height:40px;font-size:13px;border-radius:10px;white-space:nowrap}
+.draft-guide{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:6px 0 12px;color:#e4ecda;text-align:left;font-size:13px;line-height:1.45}
+.draft-guide small{color:#b9d3c1;font-size:12px;white-space:nowrap}
+.draft-grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:10px;margin-bottom:10px}
+body[data-arena=clearing] #sheet .draft-tile{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:12px 9px 16px;
+ white-space:normal;text-align:center;border:1px solid #789783;border-color:color-mix(in srgb,var(--tone) 48%,#223b31);
+ background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--tone) 21%,#1b322b),#112b25 80%);
+ box-shadow:inset 0 1px 0 #ffffff14,0 3px 8px #040e0c55;border-radius:12px
+}
+body[data-arena=clearing] #sheet .draft-tile:is(:hover,:focus-visible):enabled{border-color:var(--tone);box-shadow:0 0 0 1px var(--tone)}
+#sheet .draft-tile .card-picture{position:static;display:block;transform:none;inset:auto;object-fit:contain;width:100%;height:clamp(60px,17vh,100px);margin:0;filter:drop-shadow(0 3px 4px #030d0d80)}
+.draft-type{display:block;align-self:stretch;text-align:left;color:var(--tone);font-size:12px;line-height:20px;padding-right:30px}
+.draft-cost{position:absolute;top:10px;right:8px;background:#182927;border:1px solid #ac9d73;color:#ffe3a2;border-radius:6px;font:bold 12px/20px system-ui;min-width:30px}
+.draft-tile b{color:#fff2d5;font-size:17px;letter-spacing:1px}
+.draft-tile small{color:#dcf0e0;font:500 13px/1.45 system-ui;text-wrap:pretty}
+@media(max-height:500px){
+ #starter-relic{padding:7px 12px;top:22%;gap:8px}
+ #starter-relic b{font-size:13px}
+ #starter-relic small{font-size:12px}
+ .draft-grid{gap:7px}
+ .draft-guide{margin:4px 0 8px;font-size:12px}
+ .draft-guide small{font-size:11px}
+ body[data-arena=clearing] #sheet .draft-tile{padding:7px 8px 10px;gap:3px}
+ .draft-tile b{font-size:15px}
+ .draft-tile small{font-size:12px}
+ .draft-cost{top:6px}
+ .draft-type{font-size:11px}
+}
+@media(orientation:portrait) and (max-width:600px){
+ .draft-grid{grid-template-columns:1fr 1fr}
+ .draft-guide{align-items:flex-start;flex-direction:column}
+}
