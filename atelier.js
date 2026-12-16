@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {woodland,referenceBounds} from './woodland.v51-89206de8d9.js';
-import {createMotionStudy} from './atelier-motion.v51-89206de8d9.js';
+import {woodland,referenceBounds} from './woodland.v52-9871062623.js';
+import {createMotionStudy} from './atelier-motion.v52-9871062623.js';
 // Isolated art-direction study. Original game, save data, AI and combat are untouched.
 const canvas=document.querySelector('#scene'),scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.97;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.VSMShadowMap;

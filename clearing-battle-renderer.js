@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {woodland,referenceBounds} from './woodland.v51-89206de8d9.js';
+import {woodland,referenceBounds} from './woodland.v52-9871062623.js';
 import { GLTFLoader } from './vendor/three-r180/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/three-r180/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from './vendor/three-r180/addons/utils/SkeletonUtils.js';
@@ -103,9 +103,31 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),pickTargets=[];
  function prepareRay(clientX,clientY){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1),camera);}
  function picked(clientX,clientY){prepareRay(clientX,clientY);return ray.intersectObjects(pickTargets,false)[0]?.object.userData.unit;}
+ // Expand input in screen space, independently of model height and camera zoom.
+ // Prefer an actual hit, then the closest projected body on the requested team.
+ function nearbyUnit(clientX,clientY,side,heroesOnly=false){
+  const r=canvas.getBoundingClientRect(),x=clientX-r.left,y=clientY-r.top;
+  let best=null,bestD=heroesOnly?30:26;
+  for(const a of actors.values()){
+   const u=a.unit;
+   if(!a.seen||!u||u.hp<=0||u.side!==side||heroesOnly&&u.hero===undefined)continue;
+   const foot=project(u.x,u.y),top=project(u.x,u.y,(heights[u.kind]||.7)*.86);
+   const dx=top.x-foot.x,dy=top.y-foot.y;
+   const t=clamp(((x-foot.x)*dx+(y-foot.y)*dy)/(dx*dx+dy*dy||1),0,1);
+   const d=Math.hypot(x-foot.x-t*dx,y-foot.y-t*dy);
+   if(d<bestD){best=u;bestD=d;}
+  }
+  return best;
+ }
  window.battleView={
-  point(clientX,clientY,snap=true){const u=picked(clientX,clientY);if(snap&&u)return {x:u.x,y:u.y};const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());return hit?{x:hit.x*WORLD+500,y:hit.z*WORLD+250}:{x:-1000,y:-1000};},
-  hero(clientX,clientY){const u=picked(clientX,clientY);return u?.hero!==undefined?u.id:null;},
+  point(clientX,clientY,snap=true,side=null){
+   if(snap){
+    const direct=picked(clientX,clientY);
+    const u=direct?.hp>0&&(side===null||direct.side===side)?direct:side===null?null:nearbyUnit(clientX,clientY,side);
+    if(u)return {x:u.x,y:u.y,lockId:side===null?undefined:u.id};
+   }else prepareRay(clientX,clientY);
+   const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());return hit?{x:hit.x*WORLD+500,y:hit.z*WORLD+250}:{x:-1000,y:-1000};},
+  hero(clientX,clientY){const u=picked(clientX,clientY);return u?.hero!==undefined&&u.hp>0?u.id:nearbyUnit(clientX,clientY,0,true)?.id||null;},
   project(x,y,h=0){const p=project(x,y,h),r=canvas.getBoundingClientRect();return {x:r.left+p.x,y:r.top+p.y};}
  };
  const pickGeo=geo(new THREE.SphereGeometry(1,12,8)),pickMat=new THREE.MeshBasicMaterial({visible:false});materials.add(pickMat);
@@ -328,24 +350,28 @@ window.createBattleRenderer=function(canvas,advance,readView,onSuspend){
    const q=at(t);beam(p.id+'trail',at(Math.max(0,t-.25)),q,color,.7,.033);
    effect(p.id+'bolt','orb',q.x,q.y,c.cost>=3?11:7,color,1,q.h);}}
   if(selected>=0&&hover&&preview?.valid&&!preview.approach&&game.phase==='battle'){
-   const key=selected+':'+game.hand[selected]+':'+aim.x.toFixed(1)+':'+aim.y.toFixed(1)+':'+preview.casterId;
-   if(key!==forecastKey||now-forecastAt>100){forecastCache=window.DeployGame.forecast(game,selected,aim.x,aim.y,preview.casterId);forecastAt=now;forecastKey=key;}
+   const key=selected+':'+game.hand[selected]+':'+preview.lockId+':'+aim.x.toFixed(1)+':'+aim.y.toFixed(1)+':'+preview.casterId;
+   if(key!==forecastKey||now-forecastAt>100){forecastCache=window.DeployGame.forecast(game,selected,preview.x,preview.y,preview.casterId,preview.lockId);forecastAt=now;forecastKey=key;}
    for(const t of forecastCache?.targets||[]){const a=actors.get(t.id),u=game.units.find(u=>u.id===t.id);if(!a||!u)continue;const stripe=a.el.querySelector('.hp-forecast');stripe.style.display=t.damage?'block':'none';stripe.style.left=Math.max(0,(u.hp-t.damage)/u.max*100)+'%';stripe.style.width=Math.min(u.hp,t.damage)/u.max*100+'%';const parts=[];if(t.shieldLoss)parts.push('盾−'+Math.round(t.shieldLoss));if(t.damage)parts.push('血−'+Math.round(t.damage));if(t.shieldGain)parts.push('盾+'+Math.round(t.shieldGain));if(t.heal)parts.push('恢复'+Math.round(t.heal));if(t.poisonAfter!==t.poisonBefore)parts.push('毒 '+t.poisonBefore+'→'+t.poisonAfter);if(t.kill)parts.push('可击杀');a.el.querySelector('.forecast-copy').textContent=parts.join(' · ');}
    // Per-target forecast chips carry the estimate; no duplicate central banner.
   }else {forecastCache=null;forecastKey='';}
   layoutActorLabels();
-  let jolt=0;game.effects.forEach((f,i)=>{if(f.kind==='damage'){if(f.feedbackType==='poison'&&actors.get(f.targetId)?.unit.hp>0&&game.active(actors.get(f.targetId).unit.poison))return;if(f.feedbackType==='basic'&&f.side===1)return;if(f.side===0&&game.mains.some(h=>h.id===f.targetId))return;const alpha=clamp(f.life/f.max,0,1),tone=f.feedbackType==='poison'?'damage-poison':f.feedbackType==='skill'?'damage-skill':'damage-basic';if(f.hpDamage>=60&&f.feedbackType==='skill'&&!reduced.matches){
+  let jolt=0;game.effects.forEach((f,i)=>{
+   if(f.kind==='action'){label('action'+i,f.text,f.x,f.y,.35,'action-feedback',Math.min(1,f.life*4));return;}
+   if(f.kind==='damage'){if(f.feedbackType==='poison'&&actors.get(f.targetId)?.unit.hp>0&&game.active(actors.get(f.targetId).unit.poison))return;if(f.feedbackType==='basic'&&f.side===1)return;if(f.side===0&&game.mains.some(h=>h.id===f.targetId))return;const alpha=clamp(f.life/f.max,0,1),tone=f.feedbackType==='poison'?'damage-poison':f.feedbackType==='skill'?'damage-skill':'damage-basic';if(f.hpDamage>=60&&f.feedbackType==='skill'&&!reduced.matches){
    const age=f.max-f.life;if(age<.26){effect('crack'+i,'ring',f.x,f.y,22+age*180,'#fff2a3',1-age/.26);if(age<.14)jolt=Math.max(jolt,.031*(1-age/.14));}
   }
-  if(f.hpDamage>=1)label('hit'+i,'−'+Math.round(f.hpDamage),f.x,f.y,.85+(1-alpha)*.35,tone,alpha);if(f.shieldDamage>=1)label('shieldhit'+i,'⛨ −'+Math.round(f.shieldDamage),f.x+35,f.y,.65+(1-alpha)*.35,'damage-shield',alpha);return;}if(f.kind==='text'&&(/^−[0-9]/.test(f.text)||f.text.startsWith('完整格挡')))return;if(dangerActive&&['text','line'].includes(f.kind))return;const a=clamp(f.life/f.max,0,1)*(dangerActive?.3:1);if(f.kind==='text')label('fx'+i,f.text,f.x,f.y,.9+(1-a)*.3,'damage',a);else if(f.kind==='line')beam('fx'+i,{x:f.x,y:f.y,h:.3},{x:f.tx,y:f.ty,h:.3},f.side?'#ffc4ac':'#edffcc',a,.015);else{effect('fx'+i,'ring',f.x,f.y,f.r*(1.3-a*.3),f.kind==='enemy-impact'?'#ff795f':'#ffe4a7',a,.085);if(f.text&&f.kind!=='enemy-impact')label('fxlabel'+i,f.text,f.x,f.y,.65,'gold',a);}});
+  if(f.hpDamage>=1)label('hit'+i,'−'+Math.round(f.hpDamage),f.x,f.y,.85+(1-alpha)*.35,tone,alpha);if(f.shieldDamage>=1)label('shieldhit'+i,'盾吸收 '+Math.round(f.shieldDamage),f.x+35,f.y,.65+(1-alpha)*.35,'damage-shield',alpha);return;}if(f.kind==='text'&&(/^−[0-9]/.test(f.text)||f.text.startsWith('完整格挡')))return;if(dangerActive&&['text','line'].includes(f.kind))return;const a=clamp(f.life/f.max,0,1)*(dangerActive?.3:1);if(f.kind==='text')label('fx'+i,f.text,f.x,f.y,.9+(1-a)*.3,'damage',a);else if(f.kind==='line')beam('fx'+i,{x:f.x,y:f.y,h:.3},{x:f.tx,y:f.ty,h:.3},f.side?'#ffc4ac':'#edffcc',a,.015);else{effect('fx'+i,'ring',f.x,f.y,f.r*(1.3-a*.3),f.kind==='enemy-impact'?'#ff795f':'#ffe4a7',a,.085);if(f.text&&f.kind!=='enemy-impact')label('fxlabel'+i,f.text,f.x,f.y,.65,'gold',a);}});
   if(mode==='capture'){for(const u of game.units.filter(u=>u.side&&u.hp>0&&u.capturable)){effect(u.id+'capture','ring',u.x,u.y,35,'#ffe3a2');label(u.id+'capturetext',u.hp/u.max<=.5?Math.round(game.capturePreview(u.id).probability*100)+'%':'需削弱',u.x,u.y,(heights[u.kind]||.7)+.3,'gold');}}
   else if(selected>=0&&hover&&['battle','setup'].includes(game.phase)){
    const setup=game.phase==='setup',c=game.cards[game.hand[selected]],valid=setup?game.valid(aim.x,aim.y,'home'):preview?.valid,col=valid?'#8fffe1':'#a09aae';
-   effect('aim','ring',aim.x,aim.y,setup?32:c?.r||32,col);effect('aim-fill','disk',aim.x,aim.y,setup?32:c?.r||32,col,.12);if(c?.centerRadius&&!setup)effect('aim-center','ring',aim.x,aim.y,c.centerRadius,'#fff2d2');
-   if(preview?.caster&&!setup){effect('range','ring',preview.caster.x,preview.caster.y,preview.range,'#c6efde',.5);effect('caster','ring',preview.caster.x,preview.caster.y,34,'#fff5ba');beam('aimline',preview.caster,aim,col,.7,.013);}
+   const focus=preview?.lockId?preview:aim;
+   effect('aim','ring',focus.x,focus.y,setup?32:c?.r||32,col);effect('aim-fill','disk',focus.x,focus.y,setup?32:c?.r||32,col,.12);
+   if(preview?.lockId&&preview.valid)effect('locked-aim','ring',focus.x,focus.y,23,'#fff3b5',.9);if(c?.centerRadius&&!setup)effect('aim-center','ring',aim.x,aim.y,c.centerRadius,'#fff2d2');
+   if(preview?.caster&&!setup){effect('range','ring',preview.caster.x,preview.caster.y,preview.range,'#c6efde',.5);effect('caster','ring',preview.caster.x,preview.caster.y,34,'#fff5ba');beam('aimline',preview.caster,focus,col,.7,.013);}
    if(preview?.coop){for(const id of preview.coop.targets){const u=game.units.find(u=>u.id===id);if(u)effect(id+'coop','ring',u.x,u.y,39,'#c8ffa8');}preview.coop.links.forEach((l,i)=>beam('coop'+i,l.from,l.to,'#b4f5d0'));}
   }
-  if(dodgePreview?.caster){const p=dodgePreview,risky=game.units.some(e=>e.special?.damage>0&&game.specialContains(e.special,p)),c=p.valid&&!risky?'#b9ffe1':'#ff374f';if(p.valid&&dangerActive)label('unsafe',risky?'仍在圈内':'安全落点',p.x,p.y,.45,risky?'danger':'heal');effect('dodge-range','ring',p.caster.x,p.caster.y,p.range,c,.5);effect('dodge-end','ring',p.x,p.y,24,c);beam('dodge-line',p.caster,p,c);}
+  if(dodgePreview?.caster){const p=dodgePreview,risky=game.units.some(e=>e.special?.damage>0&&game.specialContains(e.special,p)),c=p.valid&&!risky?'#b9ffe1':'#ff374f';if(p.valid&&dangerActive)label('unsafe',risky?'仍在圈内':p.assisted?'补足闪避':'安全落点',p.x,p.y,.45,risky?'danger':'heal');effect('dodge-range','ring',p.caster.x,p.caster.y,p.range,c,.5);effect('dodge-end','ring',p.x,p.y,24,c);beam('dodge-line',p.caster,p,c);}
   for(const [id,a]of actors)if(!a.seen){
    if(a.mixer&&a.unit?.hp<=0&&!['setup','opening'].includes(game.phase)){
     a.deathTime??=0;a.deathTime+=game.paused?0:game.phase==='battle'?Math.max(0,game.time-a.gameTime):frameDelta;a.gameTime=game.time;

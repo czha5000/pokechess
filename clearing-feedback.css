@@ -525,3 +525,14 @@ body[data-arena=clearing] #sheet .draft-tile:is(:hover,:focus-visible):enabled{b
  .draft-grid{grid-template-columns:1fr 1fr}
  .draft-guide{align-items:flex-start;flex-direction:column}
 }
+/* Keep refusals readable while an enemy countdown owns the top of the field. */
+body[data-arena=clearing][data-phase=battle] #toast.action-error:not(:empty){
+ visibility:visible;display:block;z-index:14;max-width:65vw;pointer-events:none;
+ background:#48251ef5;border:1px solid #ffbd94;color:#fff1dc;font:700 12px/1.4 system-ui;padding:5px 11px
+}
+body[data-arena=clearing] .world-float.action-feedback,
+body[data-arena=clearing] .world-float.damage-shield{
+ padding:3px 7px;border-radius:8px;font:700 12px/1.3 system-ui;letter-spacing:0;white-space:nowrap;
+ background:#122f41ed;color:#c6f5ff;border:1px solid #83cedd;text-shadow:none;pointer-events:none
+}
+body[data-arena=clearing] .world-float.action-feedback{color:#ffe5bf;border-color:#f4be86;background:#44281ff0}
