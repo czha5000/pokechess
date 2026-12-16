@@ -226,7 +226,12 @@ function growthUI(setup,opening){
  for(let i=0;i<2;i++)$('roster-'+i).disabled=locked;
  $('party-picker').querySelector('small').textContent=!game.growth?'每只携带 4 招，合成 8 张牌库。拖动角色调整站位。':
    locked?'双兽已锁定 · 仍可拖动调整站位':'选定双兽后锁队 · 开局随机遗物，战后技能三选一';
- $('growth-note').hidden=!setup||!game.growth||game.wave!==2;
+ const note=$('growth-note');
+ note.hidden=!setup||!game.escalatingBoss;
+ if(!note.hidden){
+  const line=game.wave===2?'先击败首领再破封印，可额外拿遗物或治疗。':'首领大招后升温，闪避也会叠层。打断或完整格挡清零。';
+  if(note.textContent!==line)note.textContent=line;
+ }
  const banner=$('starter-relic');
  banner.hidden=!(opening&&game.growth&&game.wave===0);
  if(!banner.hidden&&banner.dataset.starter!==game.relics[0]){
@@ -381,12 +386,13 @@ function ui(){
  $('field-note').textContent=game.wave===1?game.mission.goal+' · '+(game.control||0).toFixed(1)+'/14s':game.mission.goal;
  if(game.arena==='clearing'){
   if(battle)$('field-note').textContent=game.wave===1?'占点 '+game.control.toFixed(1)+'/14s':game.wave===2?(game.growth&&game.eliteDefeated?'精英已败 · 击破封印':'击破封印'):game.finale?'决战 · 击败首领':'守卫灵核';
-  if(opening)$('field-note').textContent=['点头像闪避 · 双击场上角色防御','击破护链或用毒绕过 · 占点 14 秒',game.growth?'直接破封印过关 · 先败首领得遗物或治疗':'躲开烈焰 · 集火右下封印','决战 · 击败首领即可获胜'][game.wave];
+  if(opening)$('field-note').textContent=['点头像闪避 · 双击场上角色防御',game.growth?'大招每层约 +12 伤 · 打断或全挡清零':'击破护链或用毒绕过 · 占点 14 秒',game.growth?'直接破封印过关 · 先败首领得遗物或治疗':'躲开烈焰 · 集火右下封印',game.growth?'终焰约 78 → 114 伤 · 打断或全挡清零':'决战 · 击败首领即可获胜'][game.wave];
  }
  if(battle&&!game.finale)$('field-note').textContent+=' · 敌方剩余 '+game.units.filter(u=>u.side&&u.hp>0&&u.kind!=='seal').length+'/'+game.encounterCount;
  $('formation').hidden=!setup;$('battle-controls').hidden=setup;
  const lockedHit=game.arena==='clearing'&&battle&&intent?.locked&&intent.damage>0;
  const boss=game.arena==='clearing'&&battle?game.supportBoss():null;
+ if(!lockedHit&&boss?.heat)$('field-note').textContent+=' · 首领 ↑'+boss.heat;
  const siege=lockedHit&&intent.kind==='siege';
  const preparing=boss?.siegeNext&&!lockedHit&&['warm','soon'].includes(game.threatMeters().get(boss.id)?.state);
  const slowed=game.regenSlowed;
@@ -424,7 +430,7 @@ function ui(){
  if(setup){
   $('hint').textContent=selected>=0?'摆放 '+HEROES[selected].name+' · 点击左侧陆地':'上场主力已就位 · 可以查看起手';
   $('detail').textContent='敌情：'+game.enemyIntel.map(e=>e.name).join('、')+'。上场 '+game.activeHeroes.length+' 只，每只 4 招，共享 '+game.partyCards.length+' 张牌库；四张随机手牌。';
-  if(game.arena==='clearing')$('detail').textContent=['点头像闪避，双击场上角色防御。菱形亮留两只的牌或 3 费重招。','紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。','击败首领即可获胜。蓄怒敌人可打断或先击破。'][game.wave];
+  if(game.arena==='clearing')$('detail').textContent=['点头像闪避，双击场上角色防御。菱形亮留两只的牌或 3 费重招。',game.growth?'回能改为每 2.9 秒 1 费。可用毒绕过紫色护链。':'紫色护链减免直伤。击破支援或用毒绕过。','远程烈焰锁定落点。击破右下封印即可获胜。','击败首领即可获胜。蓄怒敌人可打断或先击破。'][game.wave];
   const key=JSON.stringify(game.placed)+'|'+selected+'|'+game.activeHeroes.join();
   if($('formation').dataset.key!==key){$('formation').dataset.key=key;$('formation').innerHTML=HEROES.map((h,i)=>!game.activeHeroes.includes(i)?'':'<button class="beast '+(selected===i?'selected':'')+'" data-hero="'+i+'" aria-pressed="'+(selected===i)+'"><span class="icon">'+h.icon+'</span><span><b>'+h.name+'</b><small>'+h.desc+' · '+(game.placed[i]?'已就位':'待摆放')+'</small></span></button>').join('');}
  }else{
@@ -537,7 +543,7 @@ function feeCurve(){
   '<small>推荐 2 / 2 / 2 / 1 / 1</small></div>';
 }
 function drawInspect(){
- if($('inspect').dataset.kind==='intel'){$('inspect-title').textContent='战前敌情 · '+game.mission.name;$('inspect-body').innerHTML='<p>'+game.mission.goal+'</p><p>固定开场1名首领＋1名随从，无后续增援。击杀随从会永久降低本场压力。封印是任务目标，不计入敌人数。</p><div class="intel-list">'+game.enemyIntel.map(e=>'<article><b>'+e.name+'</b><p>'+e.advice+'</p></article>').join('')+'</div><button id="intel-to-loadout">'+(game.growth?'查看本局配招':'据此调整配招')+' →</button>';return;}
+ if($('inspect').dataset.kind==='intel'){$('inspect-title').textContent='战前敌情 · '+game.mission.name;$('inspect-body').innerHTML='<p>'+game.mission.goal+'</p>'+(game.escalatingBoss?'<p>首领大招每次结算后升温一层，躲开也会升温。每层约多 12 伤，最多 3 层。打断大招或用盾完整挡下可清零。双击防御先减伤，剩余伤害全由盾吸收也算完整格挡。自然回能为每 2.9 秒 1 费。</p>':'')+'<p>固定开场1名首领＋1名随从，无后续增援。击杀随从会永久降低本场压力。封印是任务目标，不计入敌人数。</p><div class="intel-list">'+game.enemyIntel.map(e=>'<article><b>'+e.name+'</b><p>'+e.advice+'</p></article>').join('')+'</div><button id="intel-to-loadout">'+(game.growth?'查看本局配招':'据此调整配招')+' →</button>';return;}
 
  const config=!game.growth&&$('inspect').dataset.kind==='loadout'&&game.phase==='setup';
  $('inspect-title').textContent=config?'战前配招 · 每只携带 4 招':'共享牌库 · '+game.partyCards.length+' 张（含同名副本）';

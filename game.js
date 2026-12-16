@@ -369,6 +369,7 @@ class Game {
   if(!this.supportTrial||u.kind!=='boss'||!(u.linkUntil>this.time)||u.counterUntil>this.time)return null;
   return this.units.find(v=>v.id===u.linkOwner&&v.hp>0&&distance(v,u)<=420)||null;
  }
+ get escalatingBoss(){return this.growth&&this.wave>0;}
  get supportTrial(){return this.arena==='clearing'&&this.wave===1;}
  get defenseTrial(){return this.arena==='clearing'&&this.wave===0;}
  get coreActive(){return this.arena!=='clearing'||this.wave===0;}
@@ -1009,6 +1010,15 @@ class Game {
   if(answer)this.registerResponse(siege,p,answer);
   this.effects.push({kind:p.card,x:p.x,y:p.y,r:c.r,life:.45,max:.45});
  }
+ // Bake heat into the telegraph. A locked attack, its preview and its impact use the same number.
+ bossAttack(u,spec){
+  if(!this.escalatingBoss)return spec;
+  const heat=u.heat||0;
+  spec.heat=heat;
+  spec.damage=[0,56,78,92][this.wave]+14*heat;
+  if(heat)spec.name+=' ↑'+heat;
+  return spec;
+ }
  enemySpec(u){
   // A real, stationary ground target. Only the support encounter keeps a point-blank slam.
   if(this.arena==='clearing'){
@@ -1016,9 +1026,9 @@ class Game {
     if(this.defenseTrial&&u.siegeNext)return {kind:'siege',name:'轰击灵核',wind:4.8,range:1200,r:57,damage:135,cooldown:9};
     const t=this.target(u,false);
     if(this.supportTrial&&t&&!t.objective&&distance(t,this.mission)<=165)
-     return {kind:'slam',name:'重锤砸地',wind:2.7,range:75,r:78,damage:48,cooldown:9};
-    if(this.finale)return {kind:'bomb',name:'终焰',wind:2.8,range:350,r:88,damage:80,cooldown:9};
-    return {kind:'bomb',name:['焰弹','守区焰弹','烈焰爆发'][this.wave],wind:2.8,range:350,r:80,damage:this.wave===2?70:48,cooldown:9};
+     return this.bossAttack(u,{kind:'slam',name:'重锤砸地',wind:2.7,range:75,r:78,damage:48,cooldown:9});
+    if(this.finale)return this.bossAttack(u,{kind:'bomb',name:'终焰',wind:2.8,range:350,r:88,damage:80,cooldown:9});
+    return this.bossAttack(u,{kind:'bomb',name:['焰弹','守区焰弹','烈焰爆发'][this.wave],wind:2.8,range:350,r:80,damage:this.wave===2?70:48,cooldown:9});
    }
    if(u.trait==='crystal')return {kind:'bomb',name:'晶焰轰击',wind:2.6,range:305,r:74,damage:32,cooldown:10};
    if(u.kind==='archer'&&!u.trait)return {kind:'bomb',name:'延迟轰炸',wind:2.6,range:305,r:74,damage:36,cooldown:10};
@@ -1124,7 +1134,9 @@ class Game {
  specialDamage(p){return p.damage*(this.activeHeroes.length===2&&p.kind!=='siege'?.85:1);}
  tickSpecial(u,dt){
   const p=u.special;if(!p)return false;
-  if(u.stun>0){if(p.interruptBy){this.restCaster(p.interruptBy);if(this.relics.includes('chime'))this.relicRefund('chime',1);}u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
+  if(u.stun>0){
+   if(p.heat!==undefined)u.heat=0;
+   if(p.interruptBy){this.restCaster(p.interruptBy);if(this.relics.includes('chime'))this.relicRefund('chime',1);}u.special=null;if(u.trait==='rage'){u.rage=0;u.rageClock=0;}u.recovery=4;if(this.supportTrial&&u.kind==='boss'&&p.damage>0)this.openCounterWindow(u);this.stats.interrupts=(this.stats.interrupts||0)+1;this.effects.push({kind:'text',text:'大招打断',x:u.x,y:u.y,life:.8,max:.8});return false;}
   p.wait-=dt;
   // Locked corridor: visibly traverse only at the end of the warning; damage waits for zero.
   if(p.kind==='charge'&&p.wait<.28){const travel=Math.max(0,Math.min(1,1-p.wait/.28));u.x=p.from.x+(p.x-p.from.x)*travel;u.y=p.from.y+(p.y-p.from.y)*travel;}
@@ -1153,6 +1165,8 @@ class Game {
    this.hit(t,this.specialDamage(p),{...u,moveName:p.name,feedbackType:'enemy-skill'});
   }
   const trialBoss=this.supportTrial&&u.kind==='boss'&&p.damage>0;if(trialBoss)blocked=hits>0&&allShielded;
+  // Once per cast, including misses. Use the same complete-block test as the counter window.
+  if(p.heat!==undefined)u.heat=blocked?0:Math.min(3,p.heat+1);
   if(blocked&&this.phase==='battle'&&this.relics.includes('counterflow')){this.relicRefund('counterflow',2);this.battleLedger.relicTriggers++;}
   if(blocked){this.stats.fullBlocks=(this.stats.fullBlocks||0)+1;this.effects.push({kind:'text',text:'完整格挡 · 反击4秒',x:u.x,y:u.y,life:1.2,max:1.2});}
   if(p.kind==='charge'||p.kind==='ambush'){u.x=p.x;u.y=p.y;u.lane=u.y<250?0:1;}
@@ -1307,13 +1321,18 @@ class Game {
   const before=id==='vital'&&this.arena==='clearing'?HEROES.map((_,i)=>this.journeyHP(i)):null;
   this.relics.push(id);
   if(before)before.forEach((hp,i)=>{this.damageCarry[i]=Math.max(0,this.journeyMax(i)-hp-10);});
-  if(id==='power')this.power=1.2;this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.arena!=='clearing'&&this.relics.includes('counterflow')?.8:1);
+  if(id==='power')this.power=1.2;
+  this.refreshRegen();
+ }
+ refreshRegen(){
+  if(this.escalatingBoss)this.baseRegen=1/2.9;
+  this.regen=this.baseRegen*(this.relics.includes('flow')?1.25:1)*(this.arena!=='clearing'&&this.relics.includes('counterflow')?.8:1);
  }
  leaveCamp(){
   if(this.phase!=='reward'||this.skillReward||this.wave>=this.missionCount-1)return false;
   if(this.relicOffers.length)this.previousOffers=this.relicOffers;
   this.relicOffers=[];this.lastRelic=null;this.lootSource='';
-  this.wave++;this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
+  this.wave++;if(this.growth)this.refreshRegen();this.phase='setup';this.units=[];this.mains=[];this.fields=[];this.pending=[];this.orders=[];this.effects=[];
   this.hand=[];this.refilling=[];this.deck=[];this.discard=[];this.waveTime=0;this.control=0;this.seal=null;
   this.message='下一关 · '+this.mission.goal+(this.growth?'。损血保留，可调整阵型。':'。损血保留，可调整阵型与配招。');return true;
  }
