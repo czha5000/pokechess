@@ -2,8 +2,10 @@ function bootBattleApp(){
 'use strict';
 const {Game,MECHANICS,CARDS,skillBranches,HEROES,TACTICS,RELICS,RELIC_BY_ID,MISSIONS,fitsRelic,distance,validBuild}=window.DeployGame;
 const $=id=>document.getElementById(id),canvas=$('board');
+const logbook=window.BattleHistory;
 let game=new Game(),selected=-1,aim={x:370,y:155},hover=false,mode='card',preview=null;
 game.setTactic('tactical');
+game.trackActions=!!logbook;
 window.wenshouCanUpdate=()=>game.phase!=='battle';
 let replacements=new Set(),shown='',acc=0,uiTime=0,toastUntil=0,toastText='',dragging=false;
 let touchMode=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0,touchTargeted=false;
@@ -20,6 +22,11 @@ function tapHero(drag,e){
 }
 let lockedCaster=null,cardDrag=null,ignoreCardClick=0,replaceSkill=null;let loadoutHero=1;
 const beginHome=$('begin').parentElement,startDock=document.createElement('div');startDock.id='start-dock';document.querySelector('.command').prepend(startDock);
+if(logbook){
+ const button=document.createElement('button');button.type='button';button.textContent='战斗记录';button.className='history-open';button.dataset.history='';
+ startDock.append(button);
+ document.addEventListener('click',e=>{if(e.target.closest('[data-history]'))logbook.open();});
+}
 if($('mode-tabs'))$('mode-tabs').after($('party-picker'));
 const draftPresets={toxincraft:'孢毒接力',shieldcraft:'积盾反击',tactical:'攻防取舍',voltghost:'麻痹追击'};
 const presetButtons=Object.keys(draftPresets).map(id=>document.querySelector('[data-tactic="'+id+'"]')).filter(Boolean);
@@ -251,7 +258,8 @@ function battleRecap(){
 }
 function reset(wave=0,growth=game.growth){offerFocus=-1;firstTap=null;dodgeDrag=null;dodgePreview=null;
  lockedCaster=null;cardDrag=null;replaceSkill=null;hidePicker();
- game=new Game({growth});game.setTactic('tactical');game.wave=wave;selected=-1;mode='card';preview=null;shown='';acc=0;toastText='';touchTargeted=false;replacements.clear();
+ logbook?.save(game,true);
+ game=new Game({growth});game.trackActions=!!logbook;game.setTactic('tactical');game.wave=wave;selected=-1;mode='card';preview=null;shown='';acc=0;toastText='';touchTargeted=false;replacements.clear();
  $('overlay').hidden=true;$('inspect').close();$('mission-select').value=String(wave);ui();
 }
 function select(i){
@@ -274,10 +282,10 @@ function updatePreview(){
  dodgePreview=dodgeDrag?game.dodgePreview(dodgeDrag.id,aim.x,aim.y):null;
  if(game.phase!=='battle'){preview=null;return;}
  if(mode==='capture')preview=game.capturePreview(enemyAt(aim)?.id);
- else if(selected>=0)preview=game.commandPreview(selected,aim.x,aim.y,lockedCaster||undefined,aim.lockId);
+ else if(selected>=0)preview=game.commandPreview(selected,aim.x,aim.y,lockedCaster||undefined,aim.lockId,cardDrag?.order);
  else preview=null;
 }
-function place(){
+function place(editing){
  if(game.phase==='setup'&&selected>=0){
   if(game.place(selected,aim.x,aim.y)){notice(HEROES[selected].name+'已就位');selected=game.activeHeroes.find(i=>!game.placed[i])??-1;}else notice(game.message);
  }else if(game.phase==='battle'){
@@ -287,8 +295,8 @@ function place(){
    if(target&&preview?.target?.id!==target.id){preview=game.capturePreview(target.id);notice(target.name+' · 成功率 '+Math.round(preview.probability*100)+'%，再次点击确认。');return;}
    const result=game.capture(preview?.target?.id);notice(game.message);if(result){mode='card';selected=-1;preview=null;}
   }else if(selected>=0){
-   if(game.commandCast(selected,aim.x,aim.y,preview?.casterId,preview?.lockId)){notice(game.message,game.orderForSlot(selected));selected=-1;preview=null;touchTargeted=false;}
-   else {notice(game.message,null,true);abandonCard();updatePreview();}
+   if(game.commandCast(selected,aim.x,aim.y,preview?.casterId,preview?.lockId,editing)){notice(game.message,game.orderForSlot(selected));selected=-1;preview=null;touchTargeted=false;}
+   else {notice(game.message+(editing?' · 保留原指令':''),null,true);abandonCard();updatePreview();}
   }
  }
  ui();
@@ -452,7 +460,7 @@ function ui(){
  $('energy').textContent=(Math.floor(game.availableEnergy*10)/10).toFixed(1)+' / '+game.maxEnergy+(game.reservedEnergy?'（预留 '+game.reservedEnergy+'）':'');$('energy-fill').style.width=Math.max(0,game.availableEnergy)/game.maxEnergy*100+'%';$('regen').textContent='每'+(1/game.naturalRegen).toFixed(1)+'秒 +1';
  const endangered=game.arena==='clearing'&&battle?game.mains.filter(h=>game.incoming(h)?.loss>0):[];
  const escapeFee=Math.max(1,...endangered.map(h=>game.dodgeCost(h)));
- const spend=dodgeDrag?(dodgePreview?.cost??1):mode==='capture'?3:game.cards[game.hand[selected]]?.cost||0;
+ const spend=dodgeDrag?(dodgePreview?.cost??1):mode==='capture'?3:cardDrag?.order?0:game.cards[game.hand[selected]]?.cost||0;
  $('energy-reserved').style.left=game.availableEnergy/game.maxEnergy*100+'%';$('energy-reserved').style.width=game.reservedEnergy/game.maxEnergy*100+'%';
  $('energy-spend').style.left=Math.max(0,game.availableEnergy-spend)/game.maxEnergy*100+'%';$('energy-spend').style.width=Math.min(spend,game.availableEnergy)/game.maxEnergy*100+'%';
  $('energy-budget').textContent=spend?(game.availableEnergy<spend?'不足 ':'本次 ')+spend+' · 余 '+Math.max(0,game.availableEnergy-spend).toFixed(1):game.reservedEnergy?'斜纹为移动施法预留':'每格 1 灵能';
@@ -479,12 +487,20 @@ function ui(){
     const echo=game.casters(id).echo,replace=replacements.has(i),isSelected=i===selected&&mode==='card';
     const queued=game.orderForSlot(i),locked=false,hint=hints[i];
     const names=game.activeHeroes.filter(j=>game.loadouts[j].includes(id)).map(j=>HEROES[j].name).join(' / ');
-    return '<button data-slot="'+i+'" data-role="'+skillRole(c)+'" style="--role-color:'+roleLook[skillRole(c)].color+'" data-kind="'+c.type+'" '+(locked||!battle&&!opening?'disabled':'')+' aria-pressed="'+(opening?replace:isSelected)+'" class="card '+(hint?'combo-ready ':'')+(queued?'queued ':'')+(isSelected?'selected ':'')+(echo?'echo ':'')+(replace?'replace ':'')+(game.availableEnergy<c.cost?'poor':battle&&game.arena==='clearing'&&game.availableEnergy-c.cost<escapeFee?'last-pip':'')+'"><span class="owner">'+(queued?'点按取消':names.includes(' / ')?'共享':names)+(echo?' · 残响':'')+(opening&&replace?' · 换掉':'')+'</span><span class="cost">'+c.cost+'</span>'+(game.arena==='clearing'?cardPicture(id):skillArt(id))+'<b>'+c.name+'</b><span class="effect-cue">'+handEffect(c,echo)+'</span><span class="key">'+(i+1)+'</span></button>';
+    return '<button data-slot="'+i+'" data-role="'+skillRole(c)+'" style="--role-color:'+roleLook[skillRole(c)].color+'" data-kind="'+c.type+'" '+(locked||!battle&&!opening?'disabled':'')+' aria-pressed="'+(opening?replace:isSelected)+'" class="card '+(hint?'combo-ready ':'')+(queued?'queued ':'')+(isSelected?'selected ':'')+(echo?'echo ':'')+(replace?'replace ':'')+(queued?'':game.availableEnergy<c.cost?'poor':battle&&game.arena==='clearing'&&game.availableEnergy-c.cost<escapeFee?'last-pip':'')+'"><span class="owner">'+(queued?'靠近中':names.includes(' / ')?'共享':names)+(echo?' · 残响':'')+(opening&&replace?' · 换掉':'')+'</span><span class="cost">'+c.cost+'</span>'+(game.arena==='clearing'?cardPicture(id):skillArt(id))+'<b>'+c.name+'</b><span class="effect-cue">'+handEffect(c,echo)+'</span><span class="key">'+(i+1)+'</span></button>';
    }).join('');
   }
  }
  if(game.arena==='clearing'&&battle){
   if(!cardDrag)responseCues(intent,boss);
+  for(const o of game.orders){
+   const el=$('hand').querySelector('[data-slot="'+o.slot+'"]');
+   if(!el)continue;
+   const eta=game.orderETA(o),badge=el.querySelector('.owner'),cue=el.querySelector('.effect-cue');
+   const label=eta===null?'追赶中':'约'+eta.toFixed(1)+'秒出手';
+   if(badge.textContent!==label)badge.textContent=label;
+   if(cue.textContent!=='点取消 · 拖改目标')cue.textContent='点取消 · 拖改目标';
+  }
   for(const el of $('hand').querySelectorAll('[data-refill]')){
    const timer=game.refilling[+el.dataset.refill];
    if(!timer)continue;
@@ -513,8 +529,9 @@ function ui(){
  const key=game.phase+game.wave+game.skillReward+game.wounds.join()+game.damageCarry.join()+game.campHealUsed;
  if(!battle)hidePicker();
  if(['reward','victory','defeat'].includes(game.phase)&&shown!==key){
-  shown=key;selected=-1;mode='card';$('overlay').hidden=false;
-  const stats=journeyRecap()+battleRecap()+'<p class="stats">旅程累计：出牌 '+game.stats.played+' · 配合 '+game.stats.cooperations+(game.activeHeroes.length===3?' · 三兽合击 '+game.stats.trios:'')+' · 收服 '+game.stats.captures+' · 治疗 '+Math.round(game.stats.healed)+'</p>';
+  logbook?.save(game);
+   shown=key;selected=-1;mode='card';$('overlay').hidden=false;
+  const stats=journeyRecap()+(logbook?'<button class="history-open" type="button" data-history>战斗记录 · 最近三场</button>':'')+battleRecap()+'<p class="stats">旅程累计：出牌 '+game.stats.played+' · 配合 '+game.stats.cooperations+(game.activeHeroes.length===3?' · 三兽合击 '+game.stats.trios:'')+' · 收服 '+game.stats.captures+' · 治疗 '+Math.round(game.stats.healed)+'</p>';
   const captures=game.captured.length?'<p>收服记录：'+game.captured.map(u=>u.name).join('、')+'（暂未开放换队）</p>':'';
   if(game.phase==='reward'){
    const healButtons=HEROES.map((h,i)=>{
@@ -591,12 +608,14 @@ $('party').addEventListener('pointerup',e=>finishPortraitDodge(e));
 $('party').addEventListener('pointercancel',e=>finishPortraitDodge(e,true));
 $('hand').addEventListener('pointerdown',e=>{
  firstTap=null;
- const b=e.target.closest('[data-slot]');if(!b||dodgeDrag||game.phase!=='battle'||e.button!==0)return;
- if(game.cancelOrder(+b.dataset.slot)){e.preventDefault();ignoreCardClick=performance.now()+400;notice(game.message);selected=-1;hidePicker();ui();return;}
+ const b=e.target.closest('[data-slot]');if(!b||dodgeDrag||cardDrag||game.phase!=='battle'||e.button!==0)return;
+ // A second drag edits this exact reservation. Only a tap on release cancels it.
+ const order=game.orderForSlot(+b.dataset.slot);
  e.preventDefault();delete aim.lockId;const previousSlot=selected;selected=+b.dataset.slot;mode='card';preview=null;hover=true;
  const choices=game.casters(game.hand[selected]).units;lockedCaster=choices.length===1?choices[0].id:previousSlot===selected&&choices.some(u=>u.id===lockedCaster)?lockedCaster:null;
- hidePicker();cardDrag={at:performance.now(),pointer:e.pointerId,slot:selected,card:game.hand[selected],x:e.clientX,y:e.clientY,moved:false};
- $('hand').setPointerCapture(e.pointerId);ui();if(choices.length>1)showPicker(selected,b.getBoundingClientRect());
+ if(order)lockedCaster=order.casterId;
+ hidePicker();cardDrag={order,at:performance.now(),pointer:e.pointerId,slot:selected,card:game.hand[selected],x:e.clientX,y:e.clientY,moved:false};
+ $('hand').setPointerCapture(e.pointerId);ui();if(!order&&choices.length>1)showPicker(selected,b.getBoundingClientRect());
 });
 $('hand').addEventListener('pointermove',e=>{
  if(!cardDrag||e.pointerId!==cardDrag.pointer)return;
@@ -609,8 +628,26 @@ function finishDrag(e,cancel=false){
  const drag=cardDrag;cardDrag=null;ignoreCardClick=performance.now()+400;
  if($('hand').hasPointerCapture(e.pointerId))$('hand').releasePointerCapture(e.pointerId);
  const r=canvas.getBoundingClientRect(),inside=onBattlefield(e,r);
- if(!cancel&&drag.moved&&inside&&game.hand[drag.slot]===drag.card){aim=point(e);updatePreview();place();}
- else if(drag.moved||cancel){selected=-1;preview=null;notice(cancel?'已取消':'已退回手牌，不消耗灵能');}
+ drag.moved ||= Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8;
+ if(drag.order){
+  const o=drag.order;
+  if(game.orderForSlot(drag.slot)!==o||game.hand[drag.slot]!==drag.card){
+   notice('原指令已结束',null,true);
+  }else if(cancel||drag.moved&&!inside||game.paused){
+   game.recordAction('保留',o,cancel?'操作中断':game.paused?'已暂停':'拖回界面');
+   notice('保留原指令',null,true);
+  }else if(!drag.moved){
+   game.cancelOrder(drag.slot);notice('已取消靠近 · 未扣费',null,true);
+  }else{
+   aim=point(e);preview=game.commandPreview(drag.slot,aim.x,aim.y,o.casterId,aim.lockId,o);
+   place(o);
+  }
+  abandonCard();updatePreview();
+ }else if(!cancel&&drag.moved&&inside&&game.hand[drag.slot]===drag.card){aim=point(e);updatePreview();place();}
+ else if(drag.moved||cancel){
+  game.recordAction('取消',{card:drag.card,casterId:lockedCaster},cancel?'操作中断':'拖回手牌 · 未扣费');
+  selected=-1;preview=null;notice(cancel?'已取消':'已退回手牌，不消耗灵能');
+ }
  if(drag.moved||cancel)hidePicker();ui();
 }
 $('hand').addEventListener('pointerup',e=>finishDrag(e));
@@ -671,7 +708,8 @@ canvas.addEventListener('pointerup',e=>{
   if(drag.moved){
    firstTap=null;
    const r=canvas.getBoundingClientRect();
-   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
+   // A captured pointer can end over the HUD even though the canvas still receives it.
+   if(onBattlefield(e,r)){
     const ok=game.dodge(drag.id,aim.x,aim.y);notice(game.message,null,!ok);
    }else notice('已取消闪避',null,true);
   }else if(tap?.mode==='capture'){
@@ -734,7 +772,7 @@ $('cancel-target').onclick=()=>{selected=-1;mode='card';preview=null;touchTarget
 $('intel').onclick=()=>inspect('intel');$('loadout').onclick=()=>inspect('loadout');$('deck-info').onclick=()=>inspect('deck');$('close-inspect').onclick=()=>$('inspect').close();
 $('help-toggle').onclick=()=>{if(game.phase==='battle'&&!game.requestPause()){notice(game.message);return;}$('inspect-title').textContent='战斗规则';$('inspect-body').innerHTML=$('help').innerHTML;$('inspect').dataset.kind='help';if(!$('inspect').open)$('inspect').showModal();ui();};
 document.addEventListener('keydown',e=>{
- if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('inspect').open)return;
+ if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('inspect').open||$('history-dialog')?.open)return;
  if(e.code==='Space'){e.preventDefault();game.pause();ui();}
  else if(e.key==='Escape'){dodgeDrag=null;dodgePreview=null;selected=-1;mode='card';preview=null;ui();}
  else if(e.key.toLowerCase()==='c')$('capture').click();
@@ -743,7 +781,7 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();delete aim.lockId;aim.x=Math.max(105,Math.min(905,aim.x+(e.key==='ArrowRight'?25:e.key==='ArrowLeft'?-25:0)));aim.y=Math.max(55,Math.min(445,aim.y+(e.key==='ArrowDown'?25:e.key==='ArrowUp'?-25:0)));hover=true;updatePreview();
  }else if(e.target===canvas&&e.key==='Enter'){e.preventDefault();place();}
 });
-document.addEventListener('visibilitychange',()=>{firstTap=null;cardDrag=null;hidePicker();dodgeDrag=null;dodgePreview=null;if(document.hidden&&game.phase==='battle'){game.suspend();ui();}});
+document.addEventListener('visibilitychange',()=>{firstTap=null;cardDrag=null;hidePicker();dodgeDrag=null;dodgePreview=null;if(document.hidden&&game.phase==='battle'){game.suspend();logbook?.save(game,true);ui();}});
 let pauseClock=0;
 function frame(now,delta){const pauseDelta=pauseClock?Math.max(0,(now-pauseClock)/1000):0;pauseClock=now;
  const portrait=touchMode&&innerHeight>innerWidth&&innerWidth<700;
@@ -760,6 +798,7 @@ ui();
 try{
  const renderer=window.createBattleRenderer(canvas,frame,()=>({game,selected,aim,hover,preview,mode,touchMode,dodgePreview}),message=>{if(game.phase==='battle')game.suspend();dodgeDrag=null;dodgePreview=null;notice(message);ui();});
  window.wenshouRenderDiagnostics=renderer.diagnostics;
+ window.addEventListener('pagehide',()=>logbook?.save(game,true));
  window.addEventListener('pagehide',e=>{if(!e.persisted)renderer.destroy();},{once:true});
 }catch(error){$('hint').textContent='战场加载失败，请刷新重试';$('detail').textContent=error.message;$('begin').disabled=true;console.error(error);}
 }

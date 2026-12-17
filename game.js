@@ -453,6 +453,7 @@ class Game {
   this.deck.push(...removed);this.shuffle(this.deck);this.mulliganUsed=true;
   this.phase='battle';this.paused=false;this.pauseSource=null;this.pauseRemaining=12;
   this.battleLedger={enemy:{basic:{count:0,hp:0,shield:0},special:{count:0,hp:0,shield:0}},heroes:this.mains.map(u=>({hero:u.hero,name:u.name,entry:u.hp,damage:0,absorbed:0,healed:0})),spent:{offense:0,defense:0,dodge:0,capture:0},damage:{basic:0,skill:0,poison:0,other:0},hits:[],deaths:[],relicEnergy:0,relicTriggers:0,relicLog:{},time:0};
+  if(this.trackActions)Object.defineProperty(this.battleLedger,'actions',{value:[]});
   this.lastRelic=null;
   if(this.relics.includes('dew'))this.triggerRelic('dew',this.energy-this.openingEnergy,'费');
   const waves=WAVE_PLANS[this.wave];
@@ -480,6 +481,26 @@ class Game {
   const owners=this.mains.filter(u=>canLearn(u.hero,id)&&this.loadouts[u.hero].includes(id));
   const alive=owners.filter(u=>u.hp>0),echo=owners.length>0&&!alive.length;
   return {echo,units:echo?this.mains.filter(u=>u.hp>0):alive};
+ }
+ // Keep history out of cloned combat forecasts and balance simulations.
+ recordAction(kind,p={},detail='',cost=0,damage=0,shield=0){
+  const rows=this.battleLedger?.actions;
+  if(!rows||this.phase!=='battle')return;
+  const t=+this.waveTime.toFixed(3),target=this.units.find(u=>u.id===p.lockId);
+  const actor=p.actor||this.mains.find(h=>h.id===p.casterId)?.name||'';
+  const card=this.cards[p.card]?.name||p.move||'';
+  const point=Number.isFinite(p.x)&&Number.isFinite(p.y)?Math.round(p.x)+', '+Math.round(p.y):'';
+  const name=target?.name||p.target||p.lockId||(point?'落点 '+point:'');
+  const id=p.orderId||p.id||'';
+  // Combine adjacent field ticks within one second, without merging separate casts.
+  if(kind==='持续伤害'){
+   const last=rows.at(-1);
+   if(last?.kind===kind&&last.id===id&&last.targetId===p.lockId&&last.card===card&&Math.floor(t)===Math.floor(last.t)){
+    last.damage+=damage;last.shield+=shield;return;
+   }
+  }
+  rows.push({t,kind,id,actor,card,target:name,targetId:p.lockId,point,detail,cost,damage,shield,
+   reserved:this.reservedEnergy,energy:+this.energy.toFixed(2)});
  }
  get reservedEnergy(){return (this.orders||[]).reduce((n,o)=>n+this.cards[o.card].cost,0);}
  // Multiple exposed allies share one penalty. Full cover or a clean exit ends it.
@@ -525,42 +546,80 @@ class Game {
   }
   if(distance(ghost,point)>range)return null;path.push({x:ghost.x,y:ghost.y});return path;
  }
- commandPreview(slot,x,y,casterId,lockId){
-  const p=this.preview(slot,x,y,casterId,lockId);
+ commandPreview(slot,x,y,casterId,lockId,editing){
+  const p=this.preview(slot,x,y,casterId,lockId,editing);
   if(!p.outOfRange)return p;
   const path=this.approachPath(p.caster,p,p.range);
-  return {...p,valid:!!path,reason:path?'靠近后施放；点击待施放牌取消':'没有可达的施法位置',approach:!!path,path};
+  return {...p,valid:!!path,reason:path?'靠近后施放，轻点取消，拖动改目标':'没有可达的施法位置',approach:!!path,path};
  }
- commandCast(slot,x,y,casterId,lockId){
-  if(this.paused)return this.fail('已暂停，继续后再出牌。');
-  const p=this.commandPreview(slot,x,y,casterId,lockId);
-  if(!p.valid)return this.fail(p.reason);
-  if(!p.approach)return this.cast(slot,p.x,p.y,p.casterId,p.lockId);
+ // Only the original order can reuse its reserved energy and its busy caster.
+ commandCast(slot,x,y,casterId,lockId,editing){
+  const p=this.commandPreview(slot,x,y,casterId,lockId,editing);
+  if(this.paused||!p.valid){
+   const reason=this.paused?'已暂停，继续后再出牌。':p.reason;
+   this.recordAction('拒绝',{card:this.hand[slot],casterId:p.casterId,x,y,lockId},reason+(editing?' · 保留原指令':''));
+   return this.fail(reason);
+  }
   const c=this.cards[this.hand[slot]];
+  if(editing){
+   const same=editing.lockId?editing.lockId===p.lockId:distance(editing,p)<1;
+   Object.assign(editing,{x:p.x,y:p.y,lockId:p.lockId,path:p.path,closing:undefined});
+   this.recordAction(same?'继续靠近':'改目标',editing);
+   if(p.approach){
+    this.message=c.name+(same?' · 继续靠近':' · 已更改目标');
+    return true;
+   }
+   this.releaseOrder(editing);
+  }
+  if(!p.approach)return this.cast(slot,p.x,p.y,p.casterId,p.lockId,editing?.id);
   const o={id:'o'+(++this.serial),slot,card:this.hand[slot],casterId:p.casterId,x:p.x,y:p.y,lockId:p.lockId,path:p.path};
-  this.orders.push(o);p.caster.busy=o.id;this.message=p.caster.name+'正在靠近 · '+c.name+'（点击该牌取消）';return true;
+  this.orders.push(o);p.caster.busy=o.id;
+  this.recordAction('靠近',o,'预留 '+c.cost+' 费');
+  this.message=p.caster.name+'正在靠近 · '+c.name+'（轻点取消，拖动改目标）';return true;
  }
- cancelOrder(slot){
+ orderETA(o){
+  const u=this.mains.find(h=>h.id===o.casterId),c=this.cards[o.card];
+  if(!u||!c)return null;
+  const left=Math.max(0,distance(u,o)-c.range*(this.casters(o.card).echo?.7:1));
+  const speed=o.closing??(u.speed*(this.active(u.controlTag)?.65:1));
+  return left&&speed<=0?null:c.wind+(left?left/speed:0);
+ }
+ releaseOrder(o){
+  this.orders=this.orders.filter(q=>q!==o);
+  const u=this.mains.find(u=>u.id===o.casterId);if(u?.busy===o.id)u.busy=null;
+ }
+ cancelOrder(slot,reason='手动取消'){
   const o=this.orderForSlot(slot);if(!o)return false;
-  this.orders=this.orders.filter(q=>q!==o);const u=this.mains.find(u=>u.id===o.casterId);if(u?.busy===o.id)u.busy=null;
+  this.releaseOrder(o);
+  this.recordAction('取消',o,reason+' · 未扣费');
   this.message='移动施法已取消，灵能预留已释放。';return true;
  }
  tickOrders(dt){
   for(const o of [...this.orders]){
    const u=this.mains.find(u=>u.id===o.casterId);
-   if(!u||u.hp<=0||u.stun>0||this.hand[o.slot]!==o.card||!this.followTarget(o)){
-    this.cancelOrder(o.slot);this.actionCue(u,'取消靠近 · 未扣牌费');continue;
+   const before=u&&distance(u,o);
+   const reason=!u||u.hp<=0?'施法者倒下':u.stun>0?'施法者被控制':this.hand[o.slot]!==o.card?'手牌变更':!this.followTarget(o)?'目标离场':'';
+   if(reason){
+    this.cancelOrder(o.slot,reason);this.actionCue(u,'取消靠近 · 未扣牌费');continue;
    }
    const range=this.cards[o.card].range*(this.casters(o.card).echo?.7:1);
    if(distance(u,o)<=range){
-    this.cancelOrder(o.slot);
-    if(!this.cast(o.slot,o.x,o.y,u.id,o.lockId))this.actionCue(u,'取消施法 · 未扣牌费');
+    this.releaseOrder(o);
+    if(!this.cast(o.slot,o.x,o.y,u.id,o.lockId,o.id)){
+     this.recordAction('取消',o,this.message+' · 未扣费');
+     this.actionCue(u,'取消施法 · 未扣牌费');
+    }
     continue;
    }
    const d=distance(u,o),stop=Math.max(0,range-2);
    const destination=this.arena==='clearing'?{x:o.x+(u.x-o.x)/d*stop,y:o.y+(u.y-o.y)/d*stop}:o;
    if(o.lockId)o.path=[{x:u.x,y:u.y},destination];
    this.move(u,destination,dt);
+   // Smooth the measured closing speed, including slow effects and a moving target.
+   if(dt>0){
+    const rate=Math.max(-u.speed,Math.min(u.speed*3,(before-distance(u,o))/dt));
+    o.closing=(o.closing??u.speed)+(rate-(o.closing??u.speed))*Math.min(1,dt*6);
+   }
   }
  }
  comboHint(slot){
@@ -577,7 +636,12 @@ class Game {
    }
   }return null;
  }
- preview(slot,x,y,preferredId,lockId){
+ preview(slot,x,y,preferredId,lockId,editing){
+  const queued=this.orderForSlot(slot);
+  if(editing){
+   if(queued!==editing||this.hand[slot]!==editing.card)return {valid:false,reason:'原指令已结束'};
+   preferredId=editing.casterId;
+  }
   const id=this.hand[slot],c=this.cards[id],point={x,y,lockId};
   if(!c)return {valid:false,reason:'此手牌位正在补牌。'};
   if(c.quickDodge){const units=this.casters(id).units,unit=preferredId?units.find(u=>u.id===preferredId):units.slice().sort((a,b)=>distance(a,point)-distance(b,point))[0];return unit?this.dodgePreview(unit.id,x,y,slot):{valid:false,reason:'没有存活的主力可以施法。'};}
@@ -593,21 +657,21 @@ class Game {
   const caster=preferredId?available.find(u=>u.id===preferredId):relay||eligible.sort((a,b)=>distance(a,point)-distance(b,point))[0]||available[0];
   let reason='';
   if(this.phase!=='battle')reason='战斗开始后可施放。';
-  else if(this.orderForSlot(slot))reason='该手牌已预留，点击取消移动施法。';
+  else if(queued&&!editing)reason='该手牌已预留，点击取消移动施法。';
   else if(!this.valid(x,y))reason=this.arena==='clearing'?'落点需要在草地战区内。':'落点需要是陆地或石桥。';
   else if(this.arena==='clearing'&&(c.single||c.singleAlly)&&!target)reason=c.single?'请瞄准敌人':'请瞄准友方';
   else if(!caster)reason='没有存活的主力可以施法。';
-  else if(caster.busy)reason=caster.name+'正在施法。';
+  else if(caster.busy&&caster.busy!==editing?.id)reason=caster.name+'正在施法。';
   else if(caster.stun>0)reason=caster.name+'被控制，暂时不能施法。';
   else if(c.type==='pack'&&this.units.filter(u=>u.kind==='wolf'&&u.hp>0).length>2)reason='风速狗最多同时存在 4 只。';
   else if((c.poisonGrow||c.poisonBurst)&&!this.skillTargets(c,point).some(t=>this.active(t.poison)&&t.poison.stacks>=1))reason='目标中毒层数不足。';
-  else if(this.availableEnergy<c.cost)reason='灵能不足：需要 '+c.cost+' 点。';
+  else if(!editing&&this.availableEnergy<c.cost)reason='灵能不足：需要 '+c.cost+' 点。';
   const outOfRange=!reason&&distance(caster,point)>range;
   if(outOfRange)reason='超出射程，可下达靠近施法指令。';
   const coop=caster?this.coopPreview(c,caster,point,echo?.45:1):{text:'',targets:[],links:[]};
   return {valid:!reason,reason,outOfRange,casterId:caster?.id,caster,echo,range,card:id,x,y,lockId:point.lockId,coop};
  }
- cast(slot,x,y,expectedCasterId,lockId){
+ cast(slot,x,y,expectedCasterId,lockId,orderId){
   if(this.paused)return this.fail('已暂停，继续战斗后再出牌。');
   const p=this.preview(slot,x,y,expectedCasterId,lockId);
   if(expectedCasterId&&p.casterId!==expectedCasterId)return this.fail('施法者已变化，请看新的高亮后再次确认。');
@@ -626,8 +690,9 @@ class Game {
   const delay=this.refillDelay(c);
   if(delay)this.refilling[slot]={delay,until:this.time+delay};
   else if(this.arena==='clearing'&&c.cost>=3)this.refilling=[];
-  const action={id:'s'+(++this.serial),card:id,casterId:caster.id,echo:p.echo,potency:p.echo?.45:1,x:p.x,y:p.y,lockId:p.lockId,r:c.r,stage:'windup',wait:c.wind,total:c.wind};
+  const action={id:'s'+(++this.serial),orderId,card:id,casterId:caster.id,echo:p.echo,potency:p.echo?.45:1,x:p.x,y:p.y,lockId:p.lockId,r:c.r,stage:'windup',wait:c.wind,total:c.wind};
   caster.busy=action.id;this.pending.push(action);this.refill();
+  this.recordAction('出牌',action,p.echo?'残响':'',c.cost);
   // The played card enters discard only after resolving or being interrupted.
   this.message=caster.name+(p.echo?'承接残响 · ':'施放 · ')+c.name;return true;
  }
@@ -647,6 +712,7 @@ class Game {
   const p=this.capturePreview(id);if(!p.valid)return this.fail(p.reason);
   this.energy-=p.cost;if(this.battleLedger)this.battleLedger.spent.capture+=p.cost;this.captureCooldown=1.2;this.stats.captureAttempts++;
   const success=this.random()<p.probability;
+  this.recordAction('捕获',{lockId:id},success?'成功':'挣脱',p.cost);
   if(success){p.target.captured=true;p.target.hp=0;this.captured.push({name:p.target.name,kind:p.target.kind});this.stats.captures++;}
   this.effects.push({kind:'capture',x:p.target.x,y:p.target.y,r:45,text:success?'收服成功':'挣脱了',life:1.2,max:1.2});
   this.message=p.target.name+(success?'已收服，已收入本次旅程的收服记录。':'挣脱了！消耗 3 灵能，队伍仍正常交战。');
@@ -857,6 +923,13 @@ class Game {
   }
   const absorbed=Math.min(u.shield||0,n);if(u.ward)u.ward.amount=Math.max(0,u.ward.amount-absorbed);u.shield=Math.max(0,(u.shield||0)-absorbed);n-=absorbed;
   const done=Math.min(u.hp,n);u.hp=Math.max(0,u.hp-n);u.flash=.13;
+  if(this.battleLedger?.actions&&source&&(done>0||absorbed>0)){
+   const dot=['burn','poison'].includes(source.feedbackType)||source.kind==='firefield';
+   this.recordAction(u.side?(dot?'持续伤害':'命中'):'受击',{
+    id:source.hitToken||source.id,orderId:source.orderId,actor:source.name,casterId:source.attackerId||source.sourceId,lockId:u.id,
+    card:source.card,move:source.moveName||({poison:'中毒',burn:'灼烧',skill:'技能'}[source.feedbackType]||'普攻')
+   },u.hp<=0?'击倒':'',0,done,absorbed);
+  }
   if(mirror&&u.hp>0){this.grantShield(u,14,u.id);this.triggerRelic('mirror',14,'盾');}
   if(u.side===1&&source?.side===0){this.stats.damage+=done;if(this.battleLedger){const kind=['skill','poison'].includes(source.feedbackType)?source.feedbackType:source.hitToken?.startsWith('a')?'basic':'other';this.battleLedger.damage[kind]+=done;}}
   const row=!u.side&&u.hero!==undefined?this.battleLedger?.heroes.find(r=>r.hero===u.hero):null;
@@ -950,13 +1023,13 @@ class Game {
   if(!linked)this.effects.push({kind:'text',text:'破招 · 硬直4秒',x:boss.x,y:boss.y,life:1.3,max:1.3});
  }
  resolve(p){
-  const c=this.cards[p.card],s=p.potency,source={...p.from,side:0};
+  const c=this.cards[p.card],s=p.potency,source={...p.from,side:0,card:p.card,hitToken:p.id,orderId:p.orderId};
   if(!this.followTarget(p)){this.actionCue(p,'未命中 · 目标离场');return;}
   const siege=this.siegeBoss,answer=siege&&this.siegeResponse(c,p,p.casterId);
   let allies=this.units.filter(u=>u.hp>0&&!u.side&&(p.lockId?u.id===p.lockId:distance(u,p)<=c.r));if(c.singleAlly)allies=allies.sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,1);
   const burning=[],center=c.centerRadius?this.meteorTarget(c,p):null;
   const targets=c.type==='blast'?this.skillTargets(c,p):[];
-  if(c.type==='blast'&&!targets.length)this.actionCue(p,'未命中');
+  if(c.type==='blast'&&!targets.length){this.actionCue(p,'未命中');this.recordAction('未命中',p,'范围内无敌人');}
   for(const u of targets){
    const burn=this.active(u.burn)&&u.burn.sourceId!==p.casterId?{...u.burn}:null;
    const counter=this.recoveringBoss(u),caster=this.mains.find(h=>h.id===p.casterId);
@@ -1014,7 +1087,7 @@ class Game {
   if(c.type==='heal')allies.forEach(u=>{this.heal(u,c.amount*s);if(c.allyShield)this.grantShield(u,c.allyShield*s,p.casterId);});
   if(c.type==='shield'||c.type==='cycle')allies.forEach(u=>this.grantShield(u,(c.amount+(c.doubleShield?u.shield:0))*s,p.casterId));
   if(c.type==='healfield')this.fields=this.fields.filter(f=>f.kind!=='healfield');
-  if(c.type==='healfield'||c.type==='firefield')this.fields.push({id:p.id,sourceId:p.casterId,kind:c.type,x:p.x,y:p.y,r:c.r,life:c.life,amount:c.amount*s*(c.type==='firefield'?this.power:1),burn:c.burn*s*this.power});
+  if(c.type==='healfield'||c.type==='firefield')this.fields.push({id:p.id,card:p.card,orderId:p.orderId,sourceId:p.casterId,kind:c.type,x:p.x,y:p.y,r:c.r,life:c.life,amount:c.amount*s*(c.type==='firefield'?this.power:1),burn:c.burn*s*this.power});
   if(c.type==='lure'){
    this.units.filter(u=>u.kind==='lure').forEach(u=>u.hp=0);
    this.units.push(this.unit({kind:'lure',name:c.name,hp:c.hp*s,atk:0,range:0,speed:0,life:c.life},p.x,p.y));
@@ -1032,7 +1105,7 @@ class Game {
     if(spent){u.shield-=spent;ward.amount-=spent;}
     this.displace(u,p.x,p.y);if(c.heal)this.heal(u,c.heal*s);
     if(c.shield)this.grantShield(u,c.shield*s,u.id);
-    if(c.damage&&!victims.length)this.actionCue(p,'未命中');
+    if(c.damage&&!victims.length){this.actionCue(p,'未命中');this.recordAction('未命中',p,'范围内无敌人');}
     for(const t of victims){
      if(c.damage)this.skillHit(t,c.damage*s*this.power,p,u);
      if(spent&&t.hp>0){
@@ -1328,6 +1401,10 @@ class Game {
  finish(success,reason){
   if(this.phase!=='battle')return;
   if(this.arena==='clearing')for(const h of this.mains){h.braceUntil=0;this.restCaster(h.id);}
+  if(this.battleLedger?.actions){
+   for(const o of this.orders)this.recordAction('取消',o,'战斗结束 · 未扣费');
+   for(const p of this.pending)if(!p.done)this.recordAction('结束',p,'战斗结束 · 已扣费');
+  }
   if(this.battleLedger){this.battleLedger.time=this.waveTime;for(const row of this.battleLedger.heroes)row.exit=this.mains.find(u=>u.hero===row.hero)?.hp||0;}
   this.phase=success?(this.wave===this.missionCount-1?'victory':'reward'):'defeat';this.paused=false;this.message=reason;
   if(success){for(const u of this.mains){const i=u.hero;if(u.hp<=0){this.wounds[i]=true;this.damageCarry[i]=Math.round(this.journeyMax(i)*.7);}else this.damageCarry[i]=Math.max(0,u.max-u.hp);}this.campHealUsed=false;}
@@ -1395,6 +1472,7 @@ class Game {
   if(this.availableEnergy<1)return this.fail('防御需要 1 费');
   this.energy--;h.braceUntil=this.time+3;
   this.battleLedger.spent.defense++;
+  this.recordAction('防御',{casterId:id},'',1);
   this.battleLedger.braces=(this.battleLedger.braces||0)+1;
   this.message=h.name+'防御 · 下次受击减伤 60%';
   return true;
@@ -1457,8 +1535,8 @@ class Game {
  dodge(id,x,y,slot){
   const p=this.dodgePreview(id,x,y,slot);if(!p.valid)return this.fail(p.reason);const u=p.caster;
   const moving=this.orders.filter(o=>o.casterId===id);
-  for(const o of moving)this.cancelOrder(o.slot);
-  const cancelled=this.pending.filter(a=>a.casterId===id&&a.stage==='windup');for(const a of cancelled)this.discard.push(a.card);this.pending=this.pending.filter(a=>!cancelled.includes(a));u.busy=null;
+  for(const o of moving)this.cancelOrder(o.slot,'闪避');
+  const cancelled=this.pending.filter(a=>a.casterId===id&&a.stage==='windup');for(const a of cancelled){this.discard.push(a.card);this.recordAction('取消',a,'前摇中闪避 · 已扣费');}this.pending=this.pending.filter(a=>!cancelled.includes(a));u.busy=null;
   if(this.arena==='clearing')for(const e of this.units){
    const hit=e.special;
    if(e.hp>0&&hit?.damage>0&&this.specialContains(hit,u)&&!this.specialContains(hit,p)){
@@ -1467,6 +1545,7 @@ class Game {
   }
   this.energy-=p.cost;if(this.battleLedger)this.battleLedger.spent.dodge+=p.cost;this.stats.dodges=(this.stats.dodges||0)+1;
   this.displace(u,p.x,p.y);
+  this.recordAction('闪避',{casterId:id,x:p.x,y:p.y},'',p.cost);
   if(cancelled.length||moving.length)this.actionCue(u,cancelled.length?'取消施法 · 已扣费':'取消靠近 · 未扣牌费');
   this.message=u.name+'闪避 · 消耗'+p.cost+'灵能'+(cancelled.length?' · 取消施法，原费用不退':'');this.effects.push({kind:'dodge',x:u.x,y:u.y,r:24,life:.3,max:.3});return true;
  }
@@ -1503,18 +1582,18 @@ class Game {
    const caster=this.mains.find(u=>u.id===p.casterId);
    if(!this.followTarget(p)){
     if(caster?.busy===p.id)caster.busy=null;
-    p.done=true;this.actionCue(p,'未命中 · 目标离场');
+    p.done=true;this.actionCue(p,'未命中 · 目标离场');this.recordAction('未命中',p,'目标离场 · 已扣费');
    }else if(p.stage==='windup'&&(!caster||caster.hp<=0||caster.stun>0)){
     if(caster)caster.busy=null;p.done=true;this.message=this.cards[p.card].name+'被打断，消耗不返还。';
-    this.actionCue(caster,'施法被打断 · 已扣费');
+    this.actionCue(caster,'施法被打断 · 已扣费');this.recordAction('打断',p,caster?.hp>0?'被控制 · 已扣费':'倒下 · 已扣费');
    }else{
     p.wait-=dt;
     if(p.wait<=0){
      if(p.stage==='windup'){
-      caster.busy=null;p.from={x:caster.x,y:caster.y};
-      if(this.cards[p.card].type==='dash'){this.resolve(p);p.done=true;}
+      caster.busy=null;p.from={x:caster.x,y:caster.y};this.recordAction('出手',p);
+      if(this.cards[p.card].type==='dash'){p.done=true;this.resolve(p);}
       else {p.stage='flight';p.wait=Math.max(.12,distance(caster,p)/700);p.total=p.wait;}
-     }else{this.resolve(p);p.done=true;}
+     }else{p.done=true;this.resolve(p);}
     }
    }
    if(p.done)this.discard.push(p.card);
